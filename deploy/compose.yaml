@@ -1,0 +1,43 @@
+name: lastenclave
+services:
+  enclave-arena:
+    image: ${FOG_ARENA_IMAGE:?Set the approved Fog of Kings release image}
+    build:
+      context: ..
+      dockerfile: deploy/arena.Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "/arena", "-healthcheck"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      LAST_ENCLAVE_HOST_KEY: ${LAST_ENCLAVE_HOST_KEY:?Set the Fog of Kings host key}
+      LAST_ENCLAVE_ORIGIN: ${LAST_ENCLAVE_ORIGIN:?Set the public HTTPS origin}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set the Google web client ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set the Google web client secret}
+      GOMEMLIMIT: 320MiB
+    volumes:
+      - type: bind
+        source: /opt/lastenclave/data
+        target: /data
+        bind:
+          create_host_path: false
+    networks: [enclave-edge, outbound]
+networks:
+  outbound: {}
+  enclave-edge:
+    name: lastenclave-edge
+    external: true

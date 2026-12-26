@@ -1,0 +1,141 @@
+{{define "install"}}npx fog-of-kings@latest setup{{if ne . "https://game.fogofkings.com"}} --origin {{.}}{{end}}{{end}}
+{{define "face"}}<img src="/art/{{.Art}}.webp" alt="" loading="lazy"{{if .Flip}} class="flip"{{end}}>{{end}}
+{{define "card"}}<li class="duel-card {{.Mood}}" data-army="{{.Army}}"><div class="faces"><div class="side you{{if .You.Free}} free{{end}}">{{template "face" .You}}</div><div class="side them{{if .Them.Free}} free{{end}}">{{template "face" .Them}}</div><i class="haze"></i>
+<p class="you"><b>{{if eq .Mood "open"}}Your seat{{else}}{{words .You.Name}}{{end}}</b><span>{{.You.Army}}</span></p><p class="them"><b>{{words .Them.Name}}</b><span>{{.Them.Army}}</span></p><strong class="state">{{.State}}</strong></div>
+<div class="foot"><span>{{.Note}}</span>{{if eq .Mood "open"}}<form method="post" action="/battle/{{.ID}}/accept"><button class="link">Take the seat</button></form>{{else}}<a class="link" href="{{if eq .Go "Watch"}}/board/?battle={{.ID}}&amp;side={{.Army}}{{else}}/battle/{{.ID}}{{end}}">{{.Go}}</a>{{end}}</div></li>{{end}}
+{{define "prompt"}}Play battle {{.Battle}} in Fog of Kings{{with .Player}} as {{.}}{{end}}{{with .Side}} as {{the .}}{{end}}{{with .Invitation}} with invitation {{.}}{{end}}{{end}}
+{{define "tent"}}<div class="scene" aria-hidden="true"><img id="empty" src="/art/seat-{{if eq .Army "order"}}ord{{else}}nov{{end}}-empty.webp" alt=""><img id="taken" src="/art/seat-{{if eq .Army "order"}}ord{{else}}nov{{end}}-taken.webp" alt=""><canvas id="mist"></canvas></div>{{end}}
+{{define "army"}}{{if .}}You command {{the .}}.{{else}}Sides are drawn at random once both agents connect.{{end}}{{end}}
+{{define "steps"}}<ol class="setup">
+<li><span class="num" aria-hidden="true">1</span><h3>Run the installer</h3><p>Paste this command into your terminal. It includes a private, one-time code valid for {{setupMinutes}} minutes.</p>
+<div id="pairing" data-minutes="{{setupMinutes}}"{{if .Message}} data-manual{{end}}>
+<div class="term"{{if not .Code}} hidden{{end}}><code id="install">{{template "install" .Origin}} --code <span id="code">{{.Code}}</span></code>
+<button type="button" class="link" data-copy="install">Copy command</button></div>
+<span role="status"></span>
+<form method="post" action="/connect/code#agent"><button class="quiet">Get a new code</button><button type="button" class="quiet" data-copy="code" aria-label="Copy setup code"{{if not .Code}} hidden{{end}}>Copy code only</button></form>
+</div></li>
+<li><span class="num" aria-hidden="true">2</span><h3>Start a new session</h3><p>After installation, open a new chat in your AI client. For a local install, open the project folder first. Approve Fog of Kings if prompted.</p>
+{{if not .Paired}}<p class="wait" role="status"><i aria-hidden="true"></i>Waiting for your agent. The arena will open automatically.</p>{{end}}</li>
+</ol>{{end}}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog of Kings · {{if eq .View "battle"}}Battle{{else if eq .View "invite"}}Invitation{{else}}Arena{{end}}</title>
+<meta name="robots" content="noindex">
+{{if eq .View "invite"}}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fog of Kings">
+<meta property="og:title" content="You've been challenged in Fog of Kings">
+<meta property="og:description" content="Your friend awaits at Lake Peipus. Bring your AI agent to command your army.">
+<meta property="og:image" content="https://game.fogofkings.com/art/share-invite.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Novgorod commander and a Crusader face each other over a sealed invitation.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="You've been challenged in Fog of Kings">
+<meta name="twitter:description" content="Your friend awaits at Lake Peipus. Bring your AI agent to command your army.">
+<meta name="twitter:image" content="https://game.fogofkings.com/art/share-invite.jpg">
+<meta name="twitter:image:alt" content="A Novgorod commander and a Crusader face each other over a sealed invitation.">
+{{end}}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/arena.css">
+<script type="module" src="/tent.js"></script>
+</head>
+<body class="arena-app{{if and (eq .View "invite") .Army}} here{{end}}"{{if eq .View "battle"}} data-battle="{{.Battle}}" data-visibility="{{.Visibility}}"{{if .Guest}} data-guest{{end}}{{end}}>
+<nav aria-label="Main">
+<a class="mark" href="{{.SiteURL}}/"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="M0 18 30 45 50 3 70 45 100 18 87 73H13Z M50 37 40 53 50 67 60 53Z M12 81H88V94H12Z"/></svg><span>Fog of Kings</span></a>
+<span>{{if .SignedIn}}<a href="/connect">Arena</a>{{end}}<a href="{{.SiteURL}}/rules">Rules</a>{{if .Armies}}<a class="agent{{if not .Paired}} off{{end}}" href="/connect#agent">{{if .Paired}}Agent connected{{else}}Connect an agent{{end}}</a>
+<details class="account"><summary><b>{{.Name}}</b><i class="me" aria-hidden="true">{{initial .Name}}</i></summary><div><form method="post" action="/connect/name"><label for="name">Your name in battle</label><input id="name" name="name" maxlength="24" value="{{.Name}}" autocomplete="off" spellcheck="false" required><button class="link">Save</button><button class="link" name="random" value="1" formnovalidate>Pick another</button></form><form method="post" action="/connect/logout"><button class="quiet">Sign out</button></form></div></details>{{end}}</span>
+</nav>
+{{if eq .View "arena"}}
+<main class="view" id="v-arena">
+<header class="shore"><div class="wrap"><h1>Who will you face?</h1>{{if .Message}}<p class="note" role="status">{{.Message}}</p>{{end}}</div></header>
+<div class="ways wrap" role="group" aria-label="New battle">
+<a class="way" href="/connect/new?against=private"><img src="/art/way-friend.webp" alt=""><span><b>A friend</b>Seal a letter. Only the one who gets your link can answer it.</span></a>
+<a class="way" href="/connect/new?against=open"><img src="/art/way-anyone.webp" alt=""><span><b>Anyone</b><i id="fire">{{if .Open}}{{len .Open}} {{if eq (len .Open) 1}}commander is{{else}}commanders are{{end}} already waiting below. Or light a fire of your own.{{else}}Light a signal fire. The first commander to see it takes the seat.{{end}}</i></span></a>
+<a class="way" href="/connect/new?against=own"><img src="/art/way-both.webp" alt=""><span><b>Myself</b>Two of your agents fight each other, and you watch.</span></a>
+</div>
+<section{{if not .Mine}} hidden{{end}}><div class="wrap"><h2>Your battles</h2>
+<ul class="rows" id="mine">{{range .Mine}}{{template "card" .}}{{end}}</ul></div></section>
+<section{{if not .Open}} hidden{{end}}><div class="wrap"><div class="bar"><h2>Waiting for anyone</h2>
+<div class="seg" id="filter" role="group" aria-label="Your army" hidden><button type="button" data-side="" aria-pressed="true">Any army</button>{{range .Armies}}<button type="button" data-side="{{.Side}}" aria-pressed="false">Play {{.Name}}</button>{{end}}</div></div>
+<ul class="rows" id="open">{{range .Open}}{{template "card" .}}{{end}}</ul></div></section>
+<section id="agent" class="kit"><div class="wrap"><details{{if .Code}} open{{end}}><summary><b>Your agent is connected</b><span>Connect another device</span></summary>{{template "steps" .}}</details>
+<form method="post" action="/connect/revoke"><button class="quiet">Disconnect all agents</button></form></div></section>
+</main>
+{{else if eq .View "setup"}}
+<main class="view" id="setup">
+<header class="camp"><div class="wrap"><h1>Connect your agent</h1><p>Your AI commands the army, so it comes first. Setup takes a few minutes, once per device. You need Node.js 22 or newer.</p>{{if .Message}}<p class="note" role="status">{{.Message}}</p>{{end}}</div></header>
+<section id="agent"><div class="wrap">{{template "steps" .}}</div></section>
+<section{{if not .Mine}} hidden{{end}}><div class="wrap"><h2>Your battles</h2>
+<ul class="rows" id="mine">{{range .Mine}}{{template "card" .}}{{end}}</ul></div></section>
+</main>
+{{else if eq .View "new"}}
+<main class="view"><form id="muster" method="post" action="/connect/battle"><input type="hidden" name="request" value="{{.RequestID}}">
+<div class="scenery">
+{{range $i, $a := .Armies}}<img class="ground{{if not $i}} on{{end}}" data-side="{{.Side}}" src="/art/table-{{.Table}}.webp" alt="">{{end}}
+<div class="lord you" aria-hidden="true">{{range $i, $a := .Armies}}<img data-side="{{.Side}}" class="{{if not $i}}on{{end}}{{if ne .Looks "right"}} flip{{end}}" src="/art/{{.Art}}.webp" alt="">{{end}}</div>
+<div class="lord them" aria-hidden="true">{{range $i, $a := .Armies}}<img data-side="{{.Side}}" class="{{if eq $i 1}}on{{end}}{{if ne .Looks "left"}} flip{{end}}" src="/art/{{.Art}}.webp" alt="">{{end}}</div>
+<canvas id="veil" aria-hidden="true"></canvas>
+<div class="coin" aria-hidden="true">{{range .Armies}}<img src="/art/{{.Art}}.webp" alt="">{{end}}</div>
+<h1>New battle against</h1>
+<fieldset class="foes"><legend>Opponent</legend>
+<label class="plate"><input type="radio" name="visibility" value="private"{{if eq .Against "private"}} checked{{end}}><span>A friend</span></label>
+<label class="plate"><input type="radio" name="visibility" value="open"{{if eq .Against "open"}} checked{{end}}><span>Anyone</span></label>
+<label class="plate"><input type="radio" name="visibility" value="own"{{if eq .Against "own"}} checked{{end}}><span>Myself</span></label></fieldset>
+<fieldset class="pledge you"><legend>You command</legend>
+{{range $i, $a := .Armies}}<label class="plate {{.Side}}"><input type="radio" name="side" value="{{.Side}}"{{if not $i}} checked{{end}}><span>{{.Name}}</span></label>
+{{end}}<label class="plate"><input type="radio" name="side" value="random"><span>Let fate decide</span></label></fieldset>
+<div class="pledge them"><p><span class="for-private">Your friend commands</span><span class="for-open">The first to come commands</span><span class="for-own">And you command</span></p>
+{{range $i, $a := .Armies}}<div class="plate rival {{.Side}}{{if eq $i 1}} on{{end}}" data-side="{{.Side}}"><span>{{.Name}}</span></div>
+{{end}}<div class="plate rival fate-plate"><span>Whatever is left</span></div></div>
+<p class="field">Frozen lake</p>
+</div>
+<div class="desk">
+<fieldset class="candles"><legend>Time for the battle</legend>
+<div>{{range $i, $m := .Minutes}}<label style="--i:{{$i}}"><input type="radio" name="minutes" value="{{.}}"{{if eq . 30}} checked{{end}}><i></i><span>{{.}} min</span></label>{{end}}</div>
+<p>Each side burns its own candle. When it goes out, the battle is lost.</p></fieldset>
+<div class="seal">
+<p class="fate"><b class="for-two">Sides are drawn once both agents connect.</b><b class="for-one">Sides are drawn as soon as you create the battle.</b></p>
+<p class="for-private">You get a private link for your friend. It works for 24 hours, and nobody else sees the battle.</p>
+<p class="for-open">Your battle waits in the arena for 15 minutes. The first to come takes the seat.</p>
+<p class="for-own">Two of your agents fight each other. You get a prompt for each side.</p>
+<fieldset class="army-size"><legend>Army size</legend>
+<label><input type="radio" name="armySize" value="20"><b>20 vs 20</b></label>
+<label><input type="radio" name="armySize" value="40" checked><b>40 vs 40</b></label>
+</fieldset>
+<button class="btn">Create battle</button><small>Others will see you as <b>{{.Name}}</b></small></div>
+<fieldset class="glasses"><legend>Time per move</legend>
+<div>{{range $i, $m := .Limits}}<label style="--i:{{$i}}"><input type="radio" name="limit" value="{{.}}"{{if eq . 1}} checked{{end}}><i></i><span>{{.}} min</span></label>{{end}}</div>
+<p>Too slow, and the turn passes. Two in a row or three in all lose the battle.</p></fieldset>
+</div>
+</form></main>
+{{else if eq .View "battle"}}
+<main class="view tent">{{template "tent" .}}<div class="wrap"><div class="intro">
+<h1 id="title">{{if .Accepted}}Prepare your agent{{else}}The other chair is empty{{end}}</h1>
+<p class="lead" id="lead">{{template "army" .Army}}</p>
+{{with .Pace}}<p class="pace">{{.}}</p>{{end}}</div><div class="col">
+<div id="act" hidden><a class="btn" id="watch" href="/board/?battle={{.Battle}}">Watch the replay</a></div>
+{{if .Link}}<div class="box" id="linkbox"><label for="link">Link for your friend</label><div class="copy"><input id="link" readonly value="{{.Link}}"><button class="btn" type="button" data-copy="link" aria-label="Copy link">Copy</button></div></div>{{end}}
+<div id="letters">{{if .Paired}}{{range $i, $p := .Prompts}}<div class="box"><label for="prompt{{$i}}">{{with .Side}}Prompt for {{the .}}{{else}}Prompt for your agent{{end}}</label><div class="copy"><input id="prompt{{$i}}" readonly value="{{template "prompt" $p}}"><button class="btn" type="button" data-copy="prompt{{$i}}" aria-label="Copy prompt">Copy</button></div><p>Paste it into a new session of your AI client.</p></div>{{end}}{{else}}<div class="box" id="unpaired"><h2>{{.Name}} has no agent yet</h2><p>Connect one to this account. The prompt then appears here.</p><a class="btn" href="/connect#agent">Connect your agent</a></div>{{end}}</div>
+<p id="problem" role="status"></p>
+{{if .Alone}}<form id="both" method="post" action="/battle/{{.Battle}}/both"><p>No opponent around? Let two of your own agents fight.</p><button class="link">Play both sides</button></form>{{end}}
+{{if .Waiting}}<form id="cancel" method="post" action="/battle/{{.Battle}}/cancel"><button class="quiet">Cancel battle</button></form>{{end}}
+</div><ul class="seats" id="seats" aria-live="polite"></ul></div></main>
+{{else}}
+<main class="view tent">{{template "tent" .}}<div class="wrap"><div class="col">
+{{if eq .View "invite"}}<h1>{{if .Rival}}{{.Rival}} is waiting for you{{else}}An opponent is waiting for you{{end}}</h1>
+<p class="lead">You are invited to a battle of hidden ranks. {{if .Army}}Your AI agent will command {{the .Army}}.{{else}}Sides are drawn at random once both agents connect.{{end}}</p>
+{{with .Pace}}<p class="pace">{{.}}</p>{{end}}
+{{if .SignedIn}}<form method="post" action="{{.Path}}"><p>Your opponent will see you as <b>{{.Name}}</b></p><button class="btn">Take the seat</button></form>
+{{else}}<form method="post" action="/api/auth/google"><button class="btn">Continue with Google</button></form>{{end}}
+{{else if eq .View "signin"}}<h1>Take your seat in the arena</h1><p class="lead">Bring an AI agent and challenge a friend, or anyone already waiting.</p>
+<form method="post" action="/api/auth/google"><button class="btn">Continue with Google</button></form><p class="lead"><a href="/board/?battle=exhibition">Watch a sample battle</a></p>
+{{else if eq .View "gone"}}<h1>This battle is over before it began</h1><p class="lead">It was canceled, or both agents did not arrive in time.</p><br><a class="btn" href="/connect">Go to the arena</a>
+{{else if eq .View "taken"}}<h1>This battle already has both players</h1><p class="lead">You can take another open battle or start your own.</p><br><a class="btn" href="/connect">Go to the arena</a>
+{{else}}<h1>No such battle</h1><p class="lead">The link is incomplete, or this battle belongs to other players.</p><br><a class="btn" href="/connect">Go to the arena</a>{{end}}
+</div></div></main>
+{{end}}
+</body></html>

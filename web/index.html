@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog of Kings · Stone Plateau</title>
+<link rel="stylesheet" href="style.css?v=verdict1">
+<link rel="preload" as="image" href="art/loading.webp" fetchpriority="high">
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/","./src/unit-types.js":"./src/unit-types.js?v=5","./src/objects.js":"./src/objects.js?v=move1","./src/duel-motion.js":"./src/duel-motion.js?v=mark5","./src/duel-pose.js":"./src/duel-pose.js?v=mark3"}}</script>
+</head>
+<body>
+<canvas aria-label="Stone Plateau, two armies on a ten by ten board"></canvas>
+<header><a>
+<svg class="crest" viewBox="0 0 48 56" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12l20-9 20 9v17q-3 13-20 23Q7 42 4 29z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M10 17h4v4h3v-5h3v13h-2v10l-6-7V21h-2zm28 0h-4v4h-3v-5h-3v13h2v10l6-7V21h2zM21 13l3-6 3 6v27l-3 5-3-5z"/></svg>
+<div><h1>Fog of Kings</h1><small>Stone Plateau</small></div>
+</a></header>
+<aside>
+<div id="fight" role="group" aria-label="Rank reveal" hidden>
+<select aria-label="Outcome">
+<option value="win">Novgorod wins</option>
+<option value="loss">Order wins</option>
+<option value="draw">Equal strength</option>
+</select>
+<button title="Play or pause the duel (M)" aria-keyshortcuts="M">Fight</button>
+<div class="duel-time">
+  <input type="range" aria-label="Duel timeline" min="0" max="1" value="0" step=".001">
+  <output></output>
+</div>
+</div>
+<button id="move" hidden title="Move the rightmost Novgorod shield bearer (M)" aria-keyshortcuts="M"><svg><path d="M3 17h5c4 0 3-10 8-10h5m-4-4 4 4-4 4M3 21h18"/></svg><span>Move</span></button>
+<button id="banners" aria-label="Banners" aria-pressed="false" title="Show banners (B)"><svg><path d="M5 21V3m0 2c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg></button>
+<button id="legend" hidden aria-label="Unit insignia" aria-keyshortcuts="L" title="Unit insignia (L)" aria-haspopup="dialog"><svg><path d="M3 4H10L12 6 14 4H21V19H14L12 21 10 19H3ZM12 6V21M6 9H9M6 13H9M15 9H18M15 13H18"/></svg></button>
+<button id="motion" aria-label="Pause idle animations (I)"><svg><path d="M8 5v14M16 5v14"/></svg></button>
+<button id="hide" title="Hide controls (H)" aria-label="Hide controls"><svg><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+<button id="full" title="Full screen (F)" aria-label="Full screen"><svg><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+<button id="sound"><svg><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
+</aside>
+<dialog id="insignia" aria-labelledby="insignia-title">
+  <form method="dialog"><button aria-label="Close legend" title="Close (Esc)"><svg><path d="M6 6L18 18M18 6L6 18"/></svg></button></form>
+  <small>Fog of Kings</small>
+  <h2 id="insignia-title">Unit insignia</h2>
+  <div class="enamels" role="group" aria-label="Plate colour">
+    <button aria-pressed="true">Novgorod</button>
+    <button aria-pressed="false">Crusader Order</button>
+  </div>
+  <ul aria-label="Ranked units"></ul>
+  <div class="specials"><small>Special pieces</small></div>
+  <ul aria-label="Special pieces"></ul>
+</dialog>
+<section id="piece-card" role="dialog" aria-labelledby="piece-name" hidden>
+  <button aria-label="Close piece details" title="Close (Esc)"><svg><path d="M6 6L18 18M18 6L6 18"/></svg></button>
+  <div class="piece-heading">
+    <img alt="" hidden>
+    <small></small>
+    <h2 id="piece-name"></h2>
+    <div class="piece-rank"><svg viewBox="0 0 100 100" aria-hidden="true"><path/></svg><strong></strong></div>
+  </div>
+  <div class="piece-notes">
+    <b></b>
+    <p></p>
+  </div>
+</section>
+<section id="battle-result" aria-label="Battle result" hidden>
+  <div class="verdict">
+    <button aria-label="Close battle result" title="Close (Esc)"><svg><path d="M6 6L18 18M18 6L6 18"/></svg></button>
+    <div role="status" aria-atomic="true">
+      <div class="honor" aria-hidden="true">
+        <svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M0 18 30 45 50 3 70 45 100 18 87 73H13Z M50 37 40 53 50 67 60 53Z M12 81H88V94H12Z"/></svg>
+      </div>
+      <small></small>
+      <h2></h2>
+      <div class="verdict-detail"></div>
+    </div>
+  </div>
+</section>
+<div id="hud">
+<p class="clock" data-side="novgorod" hidden><b><span></span><small></small></b><span title="For the battle"></span><strong title="For the move"></strong></p>
+<div id="match-status">
+  <output role="status">Connecting…</output>
+  <div id="deployment-progress" role="progressbar" aria-label="Deployment" hidden></div>
+</div>
+<p class="clock" data-side="order" hidden><strong title="For the move"></strong><span title="For the battle"></span><b><span></span><small></small></b></p>
+</div>
+<footer>
+<button id="catch-up" hidden>Go live</button>
+<nav aria-label="Camera views">
+<button data-view="0" title="Reset camera (1)"><svg><path d="m2 10 10-6 10 6-10 6zM2 14l10 6 10-6M7 7l10 6M7 13l10-6"/></svg>Overview</button>
+<button data-view="1" title="Behind your army (2)"><svg><path d="M3 21V3m0 2q5-3 9-1t9-1v12q-4 3-9 1t-9 1"/></svg>Rear</button>
+<button data-view="2" title="Diagonal view (3)"><svg><path d="M12 2 2 8v9l10 5 10-5V8zM2 8l10 5 10-5m-10 5v9"/></svg>Corner</button>
+<button data-view="3" title="Top view (4)"><svg><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg>Overhead</button>
+<button data-view="4" title="Knights at 20° (5)"><svg><path d="M5 19V6q7-6 14 0v13l-7 3zM5 10l7 1 7-1M12 5v15M8 15v1m8-1v1"/></svg>Knights</button>
+<button data-view="5" title="Both ranks at 41° (6)"><svg><path d="M4 21V3h10v11l-5-3-5 3M17 6h4v11l-4-2"/></svg>Banners</button>
+<button data-view="6" title="Strength on bases at 77° (7)"><svg><path d="M2 8l4-4h12l4 4v8l-4 4H6l-4-4zM9 10l3-2v8m-3 0h6"/></svg>Strength</button>
+</nav>
+<div id="transport" role="group" aria-label="Replay" hidden>
+  <button id="play">Play</button>
+  <input type="range" min="0" max="0" value="0" step="1" id="turn" aria-label="Completed turns">
+  <span id="counter">Turn 0</span>
+  <div id="speed" role="group" aria-label="Replay speed">
+    <button value="1" aria-pressed="true">1×</button>
+    <button value="2" aria-pressed="false">2×</button>
+    <button value="4" aria-pressed="false">4×</button>
+  </div>
+  <a href="/connect" id="arena">Back to arena</a>
+</div>
+<p id="duel-hint"><span>M</span> fight / pause <b>·</b> <span>Drag</span> orbit <b>·</b> <span>Scroll</span> zoom <b>·</b> <span>Double-click</span> reset view</p>
+<p><span>Drag</span> orbit <b>·</b> <span>Drag a piece / Q E</span> rotate piece <b>·</b> <span>Scroll</span> zoom <b>·</b> <span>Right drag / WASD</span> pan</p>
+</footer>
+<button id="show" title="Show controls (H)" aria-label="Show controls"><svg><path d="M2 12Q12-3 22 12 12 27 2 12ZM3 3l18 18"/></svg></button>
+<div id="loading">
+  <div><strong>Fog of Kings</strong><i role="progressbar" aria-label="Loading"><b></b></i><p role="status">Setting up the board</p></div>
+</div>
+<script type="module" src="src/battle-entry.js"></script>
+<script type="module" src="src/main.js?v=reveal4"></script>
+</body>
+</html>

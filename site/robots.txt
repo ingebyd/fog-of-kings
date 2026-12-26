@@ -1,0 +1,22 @@
+User-agent: TelegramBot
+User-agent: WhatsApp
+User-agent: facebookexternalhit
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: Slackbot-LinkExpanding
+User-agent: Twitterbot
+User-agent: Viber
+User-agent: VKShare
+User-agent: LinkedInBot
+Allow: /join/
+Disallow: /battle/
+Disallow: /board/
+Disallow: /v1/
+
+User-agent: *
+Disallow: /battle/
+Disallow: /join/
+Disallow: /board/
+Disallow: /v1/
+
+Sitemap: https://fogofkings.com/sitemap.xml
