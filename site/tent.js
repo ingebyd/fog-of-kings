@@ -87,13 +87,19 @@ vec3 c=mix(lo,hi,smoothstep(.3,.74,d));gl_FragColor=vec4(c*a,a);}`, [.20, .19, .
 // The scene follows the choices. With a draw nobody is recognizable yet.
 const muster = document.getElementById('muster')
 if (muster) {
-  const armies = [...muster.querySelectorAll('.ground')].map(img => img.dataset.side)
   const show = () => {
-    const side = new FormData(muster).get('side')
-    const you = armies.includes(side) ? side : armies[0], them = armies[(armies.indexOf(you) + 1) % armies.length]
+    const era = muster.elements.era.value
+    const sides = [...muster.querySelectorAll('label[data-era] input')]
+    const index = sides.findIndex(input => input.checked)
+    for (const item of muster.querySelectorAll('[data-era]')) item.hidden = item.dataset.era !== era
+    for (const input of sides) input.disabled = input.parentElement.hidden
+    const pair = sides.filter(input => !input.disabled)
+    if (index >= 0) pair[index % 2].checked = true
+    const [you, them] = (pair[1].checked ? pair.reverse() : pair).map(input => input.value)
     for (const img of muster.querySelectorAll('[data-side]')) img.classList.toggle('on', img.dataset.side === (img.parentElement.classList.contains('them') ? them : you))
   }
   muster.addEventListener('change', show)
+  window.addEventListener('pageshow', show)
   show()
 }
 

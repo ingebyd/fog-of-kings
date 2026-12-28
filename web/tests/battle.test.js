@@ -175,6 +175,61 @@ test('a player follows with the browser session, names a side and requests only 
   assert.match(urls[1],/watch\?after=2&follow=1&phase=playing&ready=4&seat=novgorod&side=order$/)
 })
 
+test('Vienna uses sabres for blade contact in battle and in the pose preview',()=>{
+  function requested(options){
+    const win=new EventTarget(),urls=[]
+    win.navigator={}
+    win.AudioContext=class {
+      state='running'
+      createGain(){return {gain:{},connect(){}}}
+    }
+    win.fetch=async url=>{urls.push(url.split('?')[0]);return {ok:false}}
+    battleAudio(win,new EventTarget(),undefined,options)
+    return urls
+  }
+  const original=requested()
+  assert.ok(original.includes('/art/swords.mp3'))
+  assert.deepEqual(requested({vienna:true}),original.map(url=>url.replace('swords','sabres')))
+  assert.deepEqual(requested({vienna:true,effects:['clash']}),['/art/sabres.mp3'])
+})
+
+test('only a Vienna blade clash schedules the second contact, respecting replay pause and speed',()=>{
+  const second=event=>schedule(event,true).cues.filter(([,cue])=>cue==='riposte').length
+  assert.deepEqual(events.map(second),[0,0,1,1,0])
+  assert.equal(second(attack(1,scout,red('E9','Trap'),'defender_wins')),0)
+  assert.ok(!schedule(events[2]).cues.some(([,cue])=>cue==='riposte'))
+  const played=[]
+  const player=timeline({vienna:true,settle(){},animate(){}},{play:name=>played.push(name)},()=>{})
+  player.receive(snapshot(5))
+  player.seek(2,true)
+  player.update(schedule(events[2]).approach+.17)
+  assert.equal(played.at(-1),'clash')
+  player.toggle()
+  player.update(1)
+  assert.equal(played.at(-1),'clash')
+  player.setSpeed(2)
+  player.toggle()
+  player.update(.23)
+  assert.equal(played.at(-1),'riposte')
+})
+
+test('Vienna strikes play separate ranges of one decoded sample',async()=>{
+  const win=new EventTarget(),starts=[]
+  win.navigator={}
+  win.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)})
+  win.AudioContext=class {
+    state='running'
+    createGain(){return {gain:{},connect(){}}}
+    async decodeAudioData(){return {duration:1.156}}
+    createBufferSource(){return {connect(){},start(...args){starts.push(args)}}}
+  }
+  const audio=battleAudio(win,new EventTarget(),undefined,{vienna:true,effects:['clash']})
+  await new Promise(resolve=>setImmediate(resolve))
+  audio.play('clash')
+  audio.play('riposte')
+  assert.deepEqual(starts,[[0,0,.45],[0,.45]])
+})
+
 test('sound retries after blocked playback and persists volume and mute independently of animations',async()=>{
   let saved,starts=0,resumes=0
   const win=new EventTarget(),doc=new EventTarget()

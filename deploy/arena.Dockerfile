@@ -5,6 +5,12 @@ RUN npm ci --include=dev --ignore-scripts --no-fund --no-audit
 COPY web/index.html web/style.css ./
 COPY web/src ./src
 COPY web/art ./art
+COPY web/archer ./archer
+COPY web/hussar ./hussar
+COPY web/halberdier ./halberdier
+COPY web/janissary ./janissary
+COPY web/pancerny ./pancerny
+COPY web/sipahi ./sipahi
 
 FROM golang:1.27-alpine AS build
 WORKDIR /app

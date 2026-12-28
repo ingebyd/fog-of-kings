@@ -19,6 +19,14 @@
 !web/src/*.js
 !web/art/
 !web/art/**
+!web/archer/
+!web/hussar/
+!web/halberdier/
+!web/janissary/
+!web/pancerny/
+!web/sipahi/
+web/hussar/studio.js
+web/hussar/index.html
 !site/
 !site/**
 **/.DS_Store

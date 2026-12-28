@@ -22,16 +22,16 @@ function portraitUVs(uv, {width, height}) {
   }
 }
 
-export async function crusaders(scene, renderer, loader, study = false, lake = false, combat = false, swordStudy = false, live = false) {
+export async function crusaders(scene, renderer, loader, study = false, lake = false, combat = false, swordStudy = false, live = false, opponent = null) {
   const gltf = new GLTFLoader()
-  const sides=['novgorod','crusader']
+  const sides=opponent?['novgorod']:['novgorod','crusader']
   const [knight, bearer, atlas, shields] = await Promise.all([
-    gltf.loadAsync('art/crusader.glb'),
+    opponent ? null : gltf.loadAsync('art/crusader.glb'),
     study || lake ? gltf.loadAsync('art/novgorod.glb?v=guard3') : null,
     study || lake ? null : loader.loadAsync('art/portraits.webp'),
-    lake ? Promise.all(sides.map(name => gltf.loadAsync('art/'+name+'-shield.glb?v=3'))) : null
+    lake && !opponent?.isolated ? Promise.all(sides.map(name => gltf.loadAsync('art/'+name+'-shield.glb?v=3'))) : null
   ])
-  await Promise.all([prepareMail(knight.scene,"crusader"),bearer && prepareMail(bearer.scene,"novgorod")])
+  await Promise.all([knight && prepareMail(knight.scene,"crusader"),bearer && !opponent?.isolated && prepareMail(bearer.scene,"novgorod")])
   if (atlas) {
     atlas.flipY = false
     atlas.colorSpace = T.SRGBColorSpace
@@ -66,14 +66,21 @@ export async function crusaders(scene, renderer, loader, study = false, lake = f
       if (t) t.anisotropy = 4
     }
   }
-  const pivot = mount(knight), blue = bearer && mount(bearer)
+  const pivot = knight && mount(knight), blue = bearer && mount(bearer)
   if (lake) {
+    const otherArmy=opponent?.deploy(scene,env,blue.getObjectByName('Base'))
+    if(opponent?.isolated)return {players:[],opponent:await otherArmy}
     const {deploy} = await import('./peipus-armies.js?v=carry1')
     const equipment=shields.map(({scene})=>{
       scene.traverse(prepare)
       return scene.getObjectByName('TowerShield')
     })
-    return deploy(scene,blue,pivot,equipment,study,combat,swordStudy,live)
+    const [roster,other]=await Promise.all([
+      deploy(scene,blue,pivot,equipment,study,combat,swordStudy,live),
+      otherArmy
+    ])
+    if(other)roster.opponent=other
+    return roster
   }
   if (study) {
     const pair = [blue, pivot]
@@ -116,6 +123,14 @@ function figureHit(pivot, ray) {
   const local = ray.clone().applyMatrix4(pivot.matrixWorld.clone().invert())
   const box = (x,y,z,w,h,d) => local.intersectsBox(new T.Box3().setFromCenterAndSize(
     new T.Vector3(x,y,z), new T.Vector3(w,h,d)))
+  if(pivot.userData.halberdier || pivot.userData.pancerny || pivot.userData.ottoman){
+    return box(0,.48,0,.35,1,.29) || box(0,-.03,0,.52,.062,.46)
+      || pivot.userData.hitWeapon(local)
+  }
+  if(pivot.userData.hussar){
+    return box(0,.48,0,.34,1,.28) || box(0,-.03,0,.52,.062,.46)
+      || box(-.17,.79,.19,.065,pivot.userData.lance?1.25:.49,.095)
+  }
   return box(.02,.49,0,.38,.88,.32) || box(0,1,0,.16,.17,.16)
     || (pivot.userData.spear && box(-.133,.732,.14,.055,1.34,.055))
     || (pivot.userData.shield && !pivot.userData.banners && box(-.056,.54,.21,.44,.67,.12))

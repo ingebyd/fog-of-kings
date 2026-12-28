@@ -1,6 +1,7 @@
 // Replay movement and combat separately from the watching side's own insignia.
 // A later combat must never create a second plate on an earlier turn.
 export const factions={novgorod:'Novgorod',order:'Crusader Order'}
+export const viennaFactions={novgorod:'Poland',order:'Ottoman Empire'}
 
 export function initialPosition(armySize=20){
   if(armySize!==20 && armySize!==40)throw Error('Invalid army size')

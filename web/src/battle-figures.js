@@ -1,6 +1,6 @@
 import {bindCombat,poseShield} from './duel-pose.js'
-import {combatPose,reveal} from './duel-motion.js'
-import {battleMark} from './duel-mark.js?v=8'
+import {combatPose,kneelAt,reveal} from './duel-motion.js'
+import {battleMark} from './duel-mark.js?v=10'
 import {plateFrame} from './reveal-motion.js?v=4'
 import {revealPlates} from './reveal-plate.js?v=4'
 import {unitTypes} from './unit-types.js'
@@ -58,8 +58,8 @@ const units=new Map(unitTypes.map(u=>[u.name,u]))
 const standing=combatPose(0,false)
 const label=p=>p.strength || (p.role==='Trap'?'T':'⚑')
 
-export function battleFigures({players,motion},rippleAge,onDeployment){
-  const mark=battleMark(false),models=new Map(),plates=new Map(),falling=new Map()
+export function battleFigures({players,motion,vienna},rippleAge,onDeployment){
+  const mark=battleMark(false,vienna),models=new Map(),plates=new Map(),falling=new Map()
   const arrow=attackArrow(players[0].parent)
   const rigs=new Map()
   let roster,others // Our own ranks, and the enemy's once the battle is over.
@@ -69,7 +69,7 @@ export function battleFigures({players,motion},rippleAge,onDeployment){
     const rank=roster?.[p.id]
     f.userData.at=p.at
     f.userData.unit=units.get(rank ?? (frame.arrival?others?.[p.id] ?? p.role:undefined))
-    if(!plates.has(f) && f.userData.unit)plates.set(f,revealPlates(f,p.side,false,true))
+    if(!plates.has(f) && f.userData.unit)plates.set(f,revealPlates(f,p.side,false,true,vienna))
     plates.get(f)?.(f.userData.unit,pose,frame,!!rank,arrival)
   }
   // A verified roster arrives in one packet. Show it as a wave of brass
@@ -112,11 +112,11 @@ export function battleFigures({players,motion},rippleAge,onDeployment){
     }
   }
   function settle(pieces,ranks,lost=[],enemy){
-    rippleAge.value=0
+    if(rippleAge)rippleAge.value=0
     arrow.set(null)
     roster=ranks
     others=enemy
-    motion.movingHem.fill(0)
+    motion?.movingHem.fill(0)
     for(const [figure,rig] of falling)rig.restore(figure)
     falling.clear()
     mark.update(reveal(0,'draw'),'draw')
@@ -126,6 +126,7 @@ export function battleFigures({players,motion},rippleAge,onDeployment){
       f.rotation.set(0,id.startsWith('novgorod-')?Math.PI:0,0,'ZXY')
       f.scale.setScalar(1)
       f.userData.eliminated=false
+      if(vienna)f.userData.idleWeight=1
       if(!p)continue
       const {x,z}=square(p.at)
       f.position.set(x,0,z)
@@ -139,7 +140,8 @@ export function battleFigures({players,motion},rippleAge,onDeployment){
       f.visible=true
       f.userData.eliminated=true
       f.scale.setScalar(.56)
-      f.position.set(side*(6.08+.57*Math.floor(i/10)),-.49,-side*(i%10-4.5)*.87)
+      if(vienna)f.position.set(side*(8.42+.61*Math.floor(i/10)),-.423,-6.7+(i%10)*.63)
+      else f.position.set(side*(6.08+.57*Math.floor(i/10)),-.49,-side*(i%10-4.5)*.87)
       engrave(f,p,standing,3)
     }
   }
@@ -152,25 +154,30 @@ export function battleFigures({players,motion},rippleAge,onDeployment){
       models.get(p.id).rotation.y=(p.side==='novgorod'?Math.PI:0)+turn
     }
     const c=Math.cos(a.rotation.y),s=Math.sin(a.rotation.y)
-    motion.movingAt.set([x,z])
-    motion.movingHem.set([-1,c*trailX-s*trailZ,s*trailX+c*trailZ])
+    motion?.movingAt.set([x,z])
+    motion?.movingHem.set([-1,c*trailX-s*trailZ,s*trailX+c*trailZ])
     a.position.set(x,y,z)
     a.rotation.x=rx
     a.rotation.z=rz
     if(!defender || t<plan.approach)return
     const seconds=t-plan.approach
     const stage=reveal(seconds,'draw',plan.defeated)
-    rippleAge.value=stage.rippleAge
+    if(rippleAge)rippleAge.value=stage.rippleAge
     const labels={},points={}
     for(const p of [actor,defender]){
       const f=models.get(p.id)
       points[p.side]=f.position
       labels[p.side]=label(p)
-      const pose=combatPose(seconds,stage.loser==='both'||stage.loser===p.side)
+      const defeated=stage.loser==='both'||stage.loser===p.side
+      const pose=combatPose(seconds,defeated)
+      if(vienna && defeated)f.userData.idleWeight=Math.min(1,Math.max(0,(kneelAt-seconds)/.36))
       if(pose.fall){
-        const key=p.side+(f.userData.shield|| (f.userData.spear?'spear':'banner'))
-        if(!rigs.has(key))rigs.set(key,kneelingRig(f.children[0]))
-        const rig=rigs.get(key)
+        let rig=f.userData.viennaRig
+        if(!vienna){
+          const key=p.side+(f.userData.shield|| (f.userData.spear?'spear':'banner'))
+          if(!rigs.has(key))rigs.set(key,kneelingRig(f.children[0]))
+          rig=rigs.get(key)
+        }
         falling.set(f,rig)
         rig.apply(f,pose)
       }
@@ -178,5 +185,5 @@ export function battleFigures({players,motion},rippleAge,onDeployment){
     }
     mark.update(stage,labels,points)
   }
-  return {settle,deployment,disclosure,animate,place:mark.place,align:arrow.align}
+  return {vienna,settle,deployment,disclosure,animate,place:mark.place,align:arrow.align}
 }

@@ -184,14 +184,14 @@ type page struct {
 	Visibility               string
 	Waiting, Accepted, Guest bool
 	Mine, Open               []duel
-	Army                     engine.Side // Empty until a draw.
-	Prompts                  []prompt    // The viewer's own agents.
-	Armies                   []banner
+	Era, Army                string   // Army is empty until a draw.
+	Prompts                  []prompt // The viewer's own agents.
+	Eras                     []era
 }
 
 // signed fills in what every signed-in page shows about its reader.
 func (s *Server) signed(ctx context.Context, view, account string) (page, error) {
-	p := page{View: view, SignedIn: true, Origin: s.google.origin, Armies: armies}
+	p := page{View: view, SignedIn: true, Origin: s.google.origin, Eras: eras}
 	err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM grants WHERE kind='device' AND account=? AND expires>unixepoch()), coalesce((SELECT name FROM players WHERE account=?),'')", account, account).Scan(&p.Paired, &p.Name)
 	if err == nil && p.Name == "" {
 		p.Name, err = s.christen(ctx, account, false)
@@ -271,13 +271,22 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Invalid battle request.", 400)
 				return
 			}
+			period := r.PostFormValue("era")
+			if !r.PostForm.Has("era") {
+				period = "peipus"
+			} // Forms opened before the selector shipped.
+			if len(r.PostForm["era"]) > 1 || len(r.PostForm["side"]) != 1 {
+				http.Error(w, "Choose one era and one army.", 400)
+				return
+			}
 			id, err = s.createBattle(ctx, id, account, choice{
+				Era:  period,
 				Side: r.PostFormValue("side"), Visibility: r.PostFormValue("visibility"),
 				Minutes: formInt(r, "minutes", 30), Limit: formInt(r, "limit", 1),
 				ArmySize: formInt(r, "armySize", engine.ArmySize),
 			})
 			if errors.Is(err, errInput) {
-				http.Error(w, "Choose an army, its size, an opponent and the time limits.", 400)
+				http.Error(w, "Choose an era, an army from that era, its size, an opponent and the time limits.", 400)
 				return
 			}
 			if err == nil {

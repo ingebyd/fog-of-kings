@@ -54,6 +54,12 @@ models/
 *.obj
 *.gltf
 *.glb
+!/web/archer/archer.glb
+!/web/halberdier/halberdier.glb
+!/web/hussar/hussar.glb
+!/web/janissary/janissary.glb
+!/web/pancerny/pancerny.glb
+!/web/sipahi/sipahi.glb
 !/web/art/crusader.glb
 !/web/art/crusader-shield.glb
 !/web/art/novgorod.glb

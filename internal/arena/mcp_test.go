@@ -19,17 +19,18 @@ func TestMCPMatch(t *testing.T) {
 	if _, err := os.Stat("../../cli/node_modules/@modelcontextprotocol/sdk"); os.IsNotExist(err) {
 		t.Skip("run npm ci --prefix cli to enable the MCP integration test")
 	}
-	t.Run("compact", func(t *testing.T) { playMCP(t, 20) })
-	t.Run("full", func(t *testing.T) { playMCP(t, 40) })
+	t.Run("compact", func(t *testing.T) { playMCP(t, 20, "peipus") })
+	t.Run("full", func(t *testing.T) { playMCP(t, 40, "peipus") })
+	t.Run("vienna", func(t *testing.T) { playMCP(t, 40, "vienna") })
 }
 
-func playMCP(t *testing.T, size int) {
+func playMCP(t *testing.T, size int, period string) {
 	s := withGoogle(t)
 	server := httptest.NewServer(s.Handler())
 	defer server.Close()
 	session := browserSession(t, s, "player")
 	// One account plays both sides. The draw happens at creation.
-	id, err := s.createBattle(t.Context(), "integration", "player", choice{random, own, 30, 1, size})
+	id, err := s.createBattle(t.Context(), "integration", "player", choice{period, random, own, 30, 1, size})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,9 +52,20 @@ func playMCP(t *testing.T, size int) {
 		}
 		return r
 	}
+	var invitations map[engine.Side]string
+	if period == "vienna" {
+		p, err := loadSetup(t.Context(), s.db, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		invitations = map[engine.Side]string{
+			p.army(host): s.playerInvitation(id, host), p.army(guest): s.playerInvitation(id, guest),
+		}
+	}
 	config, err := json.Marshal(map[string]any{
-		"session": session.Name + "=" + session.Value, "origin": server.URL, "battle": id, "code": setupCode(t, s, session),
-		"novgorod": formation(nov), "order": formation(order),
+		"invitations": invitations,
+		"session":     session.Name + "=" + session.Value, "origin": server.URL, "battle": id, "code": setupCode(t, s, session),
+		"novgorod": formation(nov), "order": formation(order), "era": period,
 	})
 	if err != nil {
 		t.Fatal(err)

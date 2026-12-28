@@ -215,14 +215,22 @@ func (s *Server) joinRoom(r *http.Request, id, key string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	instructions := guide
 	player, err := transaction(r.Context(), s.db, true, func(tx *sql.Tx) (string, error) {
 		_, account, err := s.authenticate(r.Context(), tx, id, key)
 		if err != nil || account == "" {
 			return "", err
 		}
+		var vienna bool
+		if err = tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM battle_eras WHERE battle=? AND era='vienna')", id).Scan(&vienna); err != nil {
+			return "", err
+		}
+		if vienna {
+			instructions += "\nThis battle takes place at Vienna in 1683. Poland uses the novgorod seat and the Ottoman Empire uses the order seat. Keep these wire IDs in moves and assignments. Use the historical names when reporting to your player. The cannon and wagon occupy the same blocked squares as the two lake obstacles."
+		}
 		return nameOf(r.Context(), tx, account)
 	})
-	return seated{side, player, guide}, err
+	return seated{side, player, instructions}, err
 }
 
 type assignment struct {

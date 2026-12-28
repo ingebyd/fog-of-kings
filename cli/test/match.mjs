@@ -60,7 +60,8 @@ async function connect() {
 }
 
 async function play(side) {
-  const claim = { side, model: side === 'order' ? 'claude-opus-5-5' : 'gpt-6.3' }
+  const seatClaim = config.invitations ? { invitation: config.invitations[side] } : { side }
+  const claim = { ...seatClaim, model: side === 'order' ? 'claude-opus-5-5' : 'gpt-6.3' }
   let client = await connect()
   try {
     const rules = await client.call('get_rules')
@@ -76,6 +77,7 @@ async function play(side) {
     assert.match(joined.guide, /at most two Traps/)
     assert.match(joined.guide, /path to midfield/)
     assert.equal(joined.seat, side)
+    if (config.era === 'vienna') assert.match(joined.guide, /Vienna in 1683/)
     const setup = await client.call('wait_for_turn')
     assert.equal(setup.seat, side)
     assert.equal((await client.call('join_battle', claim)).seat, side)

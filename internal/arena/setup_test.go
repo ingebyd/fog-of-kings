@@ -540,7 +540,7 @@ func TestCancelAndExpiry(t *testing.T) {
 func TestWaitingLimit(t *testing.T) {
 	s := withGoogle(t)
 	for i := range waitingLimit + 1 {
-		_, err := s.createBattle(t.Context(), randomToken(), "host", choice{random, open, 30, 1, 40})
+		_, err := s.createBattle(t.Context(), randomToken(), "host", choice{"peipus", random, open, 30, 1, 40})
 		if (err != nil) != (i == waitingLimit) {
 			t.Fatal(i, err)
 		}
@@ -848,5 +848,75 @@ func TestBattleFormat(t *testing.T) {
 	}
 	if len(g.SpectatorView().Pieces) != 40 {
 		t.Fatal("wrong automatic deployment")
+	}
+}
+
+func TestEraLocksBothSeats(t *testing.T) {
+	b := newBattle(t, random, own)
+	create := func(token, params string, status int) string {
+		path := form(t, b.s, "/connect/battle", localOrigin, "request="+token+"&"+params, b.host, status).Header().Get("Location")
+		return strings.TrimPrefix(path, "/battle/")
+	}
+	page := form(t, b.s, "/connect/new", "", "", b.host, 200).Body.String()
+	for _, option := range []string{`name="era" value="peipus"`, `name="era" value="vienna"`, `name="side" value="poland"`, `name="side" value="ottomans"`} {
+		if !strings.Contains(page, option) {
+			t.Fatal("missing form option", option)
+		}
+	}
+	for _, invalid := range []string{"era=peipus&side=ottomans", "era=peipus&side=poland", "era=vienna&side=order", "era=vienna&side=novgorod", "era=unknown&side=random", "era=vienna&era=peipus&side=random", "era=vienna&side=poland&side=order", "side=ottomans"} {
+		create(randomToken(), invalid+"&visibility=open", 400)
+	}
+	token := randomToken()
+	b.id = create(token, "era=vienna&side=ottomans&visibility=open&armySize=20", 303)
+	if b.id != create(token, "era=peipus&side=order&visibility=open", 303) {
+		t.Fatal("retry created a second battle")
+	}
+	body := form(t, b.s, "/connect", "", "", b.friend, 200).Body.String()
+	for _, text := range []string{`data-army="poland"`, "Vienna · 1683 · 20 vs 20", "/art/ppol.webp", "/art/pott.webp"} {
+		if !strings.Contains(body, text) {
+			t.Fatal("wrong open seat", text)
+		}
+	}
+	form(t, b.s, "/battle/"+b.id+"/accept", localOrigin, "", b.friend, 303)
+	if !strings.Contains(b.page(b.friend), "You command Poland.") || !strings.Contains(b.page(b.host), "You command the Ottoman Empire.") {
+		t.Fatal("inconsistent sides")
+	}
+	p := b.watch(b.host).Players
+	if p.Era != "vienna" || p.ArmySize != 20 || p.You.Side != order || p.Opponent.Side != nov {
+		t.Fatal(p)
+	}
+	b.id = create(randomToken(), "era=vienna&side=random&visibility=own", 303)
+	page = b.page(b.host)
+	for _, prompt := range []string{"as Poland with invitation ", "as the Ottoman Empire with invitation ", "omit side in join_battle"} {
+		if !strings.Contains(page, prompt) {
+			t.Fatal("draw outside the era", prompt)
+		}
+	}
+	device, err := b.s.issue(t.Context(), "device", "host", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, army := range []engine.Side{"poland", "ottomans"} {
+		c := client{url: b.http.URL + "/v1/battles/" + b.id, key: device + "." + testKey(i+2), http: b.http.Client()}
+		c.call("/join", "", claim{Side: nov}).expect(t, 409)
+		seat := decoded[seated](t, c.call("/join", "", claim{Side: army})).Seat
+		if seat != []engine.Side{nov, order}[i] {
+			t.Fatal("wrong journal seat", seat)
+		}
+	}
+	b.id = create(randomToken(), "era=vienna&side=poland&visibility=private", 303)
+	invite := form(t, b.s, "/join/"+b.id, "", "", nil, 200).Body.String()
+	if !strings.Contains(invite, "command the Ottoman Empire.") || !strings.Contains(invite, "Vienna · 1683") || strings.Contains(invite, "Lake Peipus") {
+		t.Fatal("incorrect private invitation")
+	}
+}
+
+func TestPreEraBattleDefaultsToPeipus(t *testing.T) {
+	b := newBattle(t, "novgorod", private)
+	if _, err := b.s.db.Exec("DELETE FROM battle_eras WHERE battle=?", b.id); err != nil {
+		t.Fatal(err)
+	}
+	if b.watch(b.host).Players.Era != "peipus" || !strings.Contains(b.page(b.host), "You command Novgorod.") {
+		t.Fatal("missing legacy pairing")
 	}
 }

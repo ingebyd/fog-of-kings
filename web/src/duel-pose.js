@@ -135,6 +135,10 @@ function attach(material,kind,uniforms,depth){
   }
 }
 
+export function bindDissolve(material,vanish,depth=false){
+  attach(material,'rigid',{vanish},depth)
+}
+
 export function bindCombat(figure,shield){
   const uniforms={bends:{value:new T.Vector4()},joints:{value:new T.Vector4()},
     frontLeg:{value:new T.Vector4()},down:{value:0},vanish:{value:0}}

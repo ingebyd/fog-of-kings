@@ -73,11 +73,16 @@ func (s *Server) WithBoard(root fs.FS) http.Handler {
 	return mux
 }
 
+var viennaUnit = regexp.MustCompile(`^(archer|halberdier|hussar|janissary|pancerny|sipahi)/([a-z-]+\.js|[a-z]+\.glb|faces\.webp|mail\.png|kalkan\.webp)$`)
+
 func boardAsset(name string) bool {
 	if !fs.ValidPath(name) || strings.Contains(name, "\\") {
 		return false
 	}
 	if name == "style.css" || name == "index.html" {
+		return true
+	}
+	if name == "art/vienna/siege-of-vienna.mp3" || viennaUnit.MatchString(name) && name != "hussar/studio.js" {
 		return true
 	}
 	for _, ext := range []string{".glb", ".bin", ".webp", ".png"} {

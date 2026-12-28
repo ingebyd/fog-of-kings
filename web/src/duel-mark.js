@@ -1,5 +1,5 @@
 import {Vector3,MathUtils} from 'three'
-import {ranks} from './duel-motion.js'
+import {ranks,contactAt,riposteAt} from './duel-motion.js'
 
 // Reuse the table's illustrated sword and hammered silver. The atlas is
 // oriented with the pommel to the right, the duel mark with the pommel down.
@@ -77,6 +77,44 @@ const paints=`
     </g>
   </defs>`
 
+const sabrePaint=`
+  <defs>
+    <path id="sabreSteel" d="M-7 48C-4 10 -7 -51 -39 -92Q-17 -79 -8 -55C3 -27 8 11 7 48Z"/>
+    <g id="sabreBlade">
+      <use href="#sabreSteel" stroke="#211915" stroke-width="1.8" fill="url(#bladeLight)"/>
+      <path d="M-1 48Q1 -48 -39 -92Q-17 -79 -8 -55C3 -27 8 11 7 48Z" fill="url(#bladeShade)"/>
+      <path d="M-5 48Q-1 -50 -34 -86Q-3 -56 -1 48Z" fill="url(#fuller)"/>
+      <path d="M-39 -92Q-14 -73 -7 -45Q6 -7 5 48H7C8 11 3 -27 -8 -55Q-17 -79 -39 -92Z" fill="#fffcee"/>
+      <use href="#sabreSteel" fill="url(#grain)" opacity=".28" style="mix-blend-mode:overlay"/>
+      <path d="M-3 34L0 25 3 34 0 42Z" stroke="#654926" fill="url(#inlay)"/>
+    </g>
+    <clipPath id="sabreTip"><path d="M-42 -95H11V10L6 9 3 15 1 10 -3 17 -7 11 -10 13H-42Z"/></clipPath>
+    <clipPath id="sabreRoot"><path d="M-10 12L-7 10 -3 16 1 9 3 14 6 8 11 9V50H-10Z"/></clipPath>
+  </defs>`
+
+function sabre(side){
+  return `<g class="sabre" style="filter:drop-shadow(1px 2px 1.5px #150f0bb0)">
+    <g transform="scale(${-side*1.15} 1.15)">
+      <g class="hilt">
+        <use href="#sabreBlade" clip-path="url(#sabreRoot)"/>
+        <g stroke="#392111" stroke-width="1.4" fill="url(#inlay)">
+          <path d="M-6 48H6Q5 73 15 76Q21 84 11 85Q-7 82 -6 48Z"/>
+          <path d="M-5 51H5Q4 68 10 75L1 78Q-5 70 -5 51Z" fill="currentColor"/>
+          <path d="M-5 55L5 53M-4 61L5 59M-3 67L6 65M-1 73L8 70" stroke="#d7a661"/>
+          <path d="M-25 50Q-14 45 -6 45L0 39 6 45Q18 46 24 42L26 46Q19 51 6 50L0 56 -6 50Q-15 49 -23 54Z"/>
+          <circle cx="-24" cy="52" r="3.3"/><circle cx="25" cy="44" r="3.3"/>
+          <circle cy="48" r="3.6" fill="currentColor"/>
+          <circle cx="12" cy="80" r="2.5" fill="url(#alloy)"/>
+        </g>
+      </g>
+      <g class="tip"><use href="#sabreBlade" clip-path="url(#sabreTip)"/></g>
+      <g class="snap" transform="translate(0 12)">
+        <circle r="32" fill="url(#flare)"/><ellipse rx="36" ry="3" fill="url(#flare)"/>
+      </g>
+    </g>
+  </g>`
+}
+
 function badge(x){
   return `<g transform="translate(${x} 0)">
     <g class="badge">
@@ -118,14 +156,14 @@ function sword(side){
 }
 
 // The two projected helmets determine screen order, including the reverse view.
-export function battleMark(asOrder){
+export function battleMark(asOrder,vienna=false){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.id='battle-mark'
   svg.setAttribute('viewBox','-190 -80 380 160')
   svg.setAttribute('role','img')
-  svg.innerHTML=paints+`
+  svg.innerHTML=paints+(vienna?sabrePaint:'')+`
     <g class="mist"><use href="#vapor"/><use href="#vapor"/></g>`
-    +[-1,1].map(side=>`<g class="duelist">${badge(126*side)}${sword(side)}</g>`).join('')+`
+    +[-1,1].map(side=>`<g class="duelist">${badge(126*side)}${vienna?sabre(side):sword(side)}</g>`).join('')+`
     <g class="glint">
       <circle r="42" fill="url(#flare)"/>
       <ellipse rx="61" ry="3" fill="url(#flare)"/>
@@ -135,7 +173,7 @@ export function battleMark(asOrder){
   const [left,right]=mist.children
   const parts=[...svg.querySelectorAll('.duelist')].map(group=>{
     const get=q=>group.querySelector(q)
-    return {group,badge:get('.badge'),text:get('text'),tip:get('.tip'),hilt:get('.hilt'),snap:get('.snap')}
+    return {group,weapon:get('.sabre'),badge:get('.badge'),text:get('text'),tip:get('.tip'),hilt:get('.hilt'),snap:get('.snap')}
   })
   const blue=new Vector3(),white=new Vector3()
   let stage,result,previous,points
@@ -145,7 +183,7 @@ export function battleMark(asOrder){
     result=value
     previous=null
     svg.style.display=next.opacity>0?'block':'none'
-    svg.style.opacity=next.opacity
+    svg.style.opacity=vienna && next.time<.4?MathUtils.smoothstep(next.time,0,.075):next.opacity
     // Transform two copies of the same cloud. Keep the noise itself still
     // so the fine detail drifts with the cloud and rewinds with the slider.
     const d=next.drift
@@ -155,8 +193,10 @@ export function battleMark(asOrder){
       left.setAttribute('transform',`translate(${-79*d} ${20-63*d}) rotate(${25*d-12}) scale(${.88+.8*d} ${1+.96*d})`)
       right.setAttribute('transform',`translate(${86*d} ${16-43*d}) rotate(${17-39*d}) scale(${-.84-.78*d} ${1.08+.86*d})`)
     }
-    glint.setAttribute('opacity',next.glint)
-    glint.setAttribute('transform',`rotate(${d*20-10}) scale(${.55+.45*next.glint})`)
+    const spark=at=>1-MathUtils.smoothstep(Math.abs(next.time-at),.015,.125)
+    const flash=vienna?Math.max(spark(contactAt),.8*spark(riposteAt)):next.glint
+    glint.setAttribute('opacity',flash)
+    glint.setAttribute('transform',`rotate(${d*20-10}) scale(${.55+.45*flash})`)
   }
   function place(camera){
     if(!stage?.opacity)return
@@ -175,27 +215,36 @@ export function battleMark(asOrder){
     if(previous===blueLeft)return
     previous=blueLeft
     const labels=[]
-    parts.forEach(({group,badge,text,tip,hilt,snap},i)=>{
+    parts.forEach(({group,weapon,badge,text,tip,hilt,snap},i)=>{
       const side=i?1:-1
       const nov=(i===0)===blueLeft
       const faction=nov?'novgorod':'order'
       const show=i?stage.right:stage.left
       const f=stage.loser===faction || stage.loser==='both'?stage.broken:0
-      group.style.color=nov?'#163557':'#681e24'
+      group.style.color=vienna?(nov?'#681e24':'#064232'):nov?'#163557':'#681e24'
       badge.setAttribute('opacity',show*(1-.48*f))
       badge.setAttribute('transform','translate('+side*(show-1)*25+' 0) scale('+(.67+.33*show)+')')
       const number=show?(points?result:ranks[result])[faction]:''
       if(text.textContent!==String(number))text.textContent=number
-      if(show)labels.push((nov?'Novgorod':'Order')+' '+number)
+      if(show)labels.push((vienna?(nov?'Poland':'Ottoman Empire'):nov?'Novgorod':'Order')+' '+number)
       // Split on a jagged seam just above the guard. The point tumbles
       // independently of the snapped hilt. All transforms are seekable.
-      tip.setAttribute('transform',`rotate(${side*44}) translate(${-side*f*18} ${166*f*f-10*f}) rotate(${-side*(44+96*f)})`)
+      if(weapon){
+        // Reopen the blades briefly between the two contacts.
+        const t=stage.time
+        const separate=MathUtils.smoothstep(t,contactAt+.04,.415)*(1-MathUtils.smoothstep(t,.415,riposteAt))
+        const open=1-MathUtils.smoothstep(t,0,contactAt)+.58*separate
+        const recoil=MathUtils.smoothstep(t,riposteAt,riposteAt+.065)*(1-MathUtils.smoothstep(t,riposteAt+.065,riposteAt+.2))
+        weapon.setAttribute('transform',`translate(${side*46*open} ${12*open}) rotate(${side*(58*open+6*recoil-44)})`)
+      }
+      const dir=vienna?-1:side
+      tip.setAttribute('transform',`rotate(${dir*44}) translate(${-dir*f*18} ${166*f*f-10*f}) rotate(${-dir*(44+96*f)})`)
       tip.setAttribute('opacity',1-f*f)
-      hilt.setAttribute('transform',`translate(${-side*9*f} ${13*f}) rotate(${side*19*f} 0 46)`)
+      hilt.setAttribute('transform',`translate(${-dir*9*f} ${13*f}) rotate(${dir*19*f} 0 46)`)
       hilt.setAttribute('opacity',1-.45*f)
       snap.setAttribute('opacity',f>.28?0:Math.sin(Math.PI*f/.28))
     })
-    svg.setAttribute('aria-label',labels.join(', ')||'Crossed swords')
+    svg.setAttribute('aria-label',labels.join(', ')||(vienna?'Crossed sabres':'Crossed swords'))
   }
   return {update,place}
 }

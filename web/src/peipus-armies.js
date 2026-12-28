@@ -51,7 +51,7 @@ function poseGeometry(source){
 export async function deploy(scene,friendly,opposing,equipment,study=false,combat=false,swords=false,live=false){
   const [,faces,iron,blades]=await Promise.all([MeshoptSimplifier.ready,loadFaces(),
     !study || swords?loadIron():null,swords?import('./drawn-sword.js?v=13'):null])
-  const armies=await Promise.all([friendly,opposing].map(async (pivot,i)=>{
+  const armies=await Promise.all([friendly,opposing].filter(Boolean).map(async (pivot,i)=>{
     raiseStandard(pivot,i===0)
     prepareRanks(pivot)
     const rear=study?null:pivot.clone()
@@ -99,6 +99,7 @@ export async function deploy(scene,friendly,opposing,equipment,study=false,comba
   for(const side of [1,-1])for(let rank=0;rank<4;rank++)for(let file=0;file<10;file++){
     if(study && (rank!==0 || file!==(side===1?4:5)))continue
     const army=armies[side===1?0:1]
+    if(!army)continue
     const figure=(rank%2===1?army.rear:army.front).clone()
     figure.userData.standardLift=standardLift
     const role=formationRole(side,rank,file)

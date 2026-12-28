@@ -7,8 +7,12 @@ const id=params.get('battle'),side=params.get('side')||undefined
 const turn=Number(params.get('from'))
 export let startTurn=params.has('from') && Number.isSafeInteger(turn) && turn>=0 ? turn : undefined
 let pending,listener,problem,received,controller
+// Select assets from the authorized watch response, never from a URL hint.
+let ready
+export const battlefield=new Promise(resolve=>{ready=resolve})
 
 function receive(snapshot){
+  ready({era:snapshot.players?.era,size:snapshot.view.armySize||snapshot.players?.armySize})
   if(!listener && problem)document.querySelector('#loading p').textContent='Setting up the board'
   problem=null
   received=performance.now()

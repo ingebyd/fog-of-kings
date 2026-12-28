@@ -86,7 +86,7 @@ func TestPrivateBoardOwnership(t *testing.T) {
 	s := withGoogle(t)
 	session := browserSession(t, s, "host")
 	other := browserSession(t, s, "other")
-	id, err := s.createBattle(t.Context(), "private", "host", choice{"order", private, 30, 1, 40})
+	id, err := s.createBattle(t.Context(), "private", "host", choice{"peipus", "order", private, 30, 1, 40})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestPrivateBoardOwnership(t *testing.T) {
 // side and learns an enemy rank only from the combat that reveals it.
 func TestOpponentsWatchTheirOwnSide(t *testing.T) {
 	s := withGoogle(t)
-	id, err := s.createBattle(t.Context(), "friends", "host", choice{string(nov), private, 30, 1, 40})
+	id, err := s.createBattle(t.Context(), "friends", "host", choice{"peipus", string(nov), private, 30, 1, 40})
 	if err != nil {
 		t.Fatal(err)
 	}

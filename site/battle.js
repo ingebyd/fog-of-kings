@@ -1,10 +1,12 @@
 // The waiting room of one battle, kept in step with the server.
-import {follow, factions} from '/board/src/battle-feed.js'
+import {follow, factions as peipusFactions, viennaFactions} from '/board/src/battle-feed.js'
 
 const $ = id => document.getElementById(id)
 const {battle, visibility} = document.body.dataset, guest = 'guest' in document.body.dataset
-const ART = {novgorod:'nov', order:'ord'}, PORTRAIT = {novgorod:'pnov', order:'pord'}
-const the = side => side === 'order' ? 'the Crusader Order' : factions[side]
+const vienna = document.body.dataset.era === 'vienna'
+const factions = vienna ? viennaFactions : peipusFactions
+const ART = {novgorod:'nov', order:'ord'}, PORTRAIT = vienna ? {novgorod:'ppol', order:'pott'} : {novgorod:'pnov', order:'pord'}
+const the = side => (side === 'order' ? 'the ' : '') + factions[side]
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
 // Times on the cards run down between two answers of the server.
@@ -62,7 +64,7 @@ function draw(battleNow) {
   waiting = phase !== 'finished'
   const own = visibility === 'own'
   const name = own ? 'Your agent' : opponent.name || 'Your opponent'
-  if (you.side) for (const k of ['empty', 'taken']) {
+  if (!vienna && you.side) for (const k of ['empty', 'taken']) {
     const src = `/art/seat-${ART[you.side]}-${k}.webp`
     if ($(k).getAttribute('src') !== src) $(k).src = src
   }

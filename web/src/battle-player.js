@@ -1,9 +1,9 @@
-import {battleFigures} from './battle-figures.js'
-import {battleAudio} from './battle-audio.js'
-import {battleMusic} from '/art/music.js'
-import {factions,idle,status} from './battle-feed.js'
+import {battleFigures} from './battle-figures.js?v=idle'
+import {battleAudio,soundButton} from './battle-audio.js?v=sabres2'
+import {battleMusic,viennaScore} from './music.js'
+import {factions as peipusFactions,viennaFactions,idle,status} from './battle-feed.js'
 import {attachBattle,startTurn} from './battle-entry.js'
-import {timeline} from './battle-timeline.js'
+import {timeline} from './battle-timeline.js?v=sabres2'
 
 // How the replay words a turn that the clock took.
 const late={passed:'Turn passes',timed_out:'Battle lost'}
@@ -11,7 +11,7 @@ const late={passed:'Turn passes',timed_out:'Battle lost'}
 const reasons={no_moves:'No legal moves',flag_captured:'Flag captured',
   threefold_repetition:'Threefold repetition',no_losses:'80 turns without a loss',time_out:'Time ran out'}
 
-function describe({snapshot,cursor,ended,current,last}){
+function describe({snapshot,cursor,ended,current,last},factions){
   if(ended){
     const {winner,reason}=snapshot.view.result
     return (winner?factions[winner]+' wins':'Draw')+' · '+reasons[reason]
@@ -24,27 +24,18 @@ function describe({snapshot,cursor,ended,current,last}){
     return last.actor.role+' vs '+last.defender.role+' · '+outcome[last.outcome]
   }
   const {first}=snapshot.view
-  if(!first)return 'Novgorod · '+status(snapshot,'novgorod')+'  /  Order · '+status(snapshot,'order')
+  if(!first)return factions.novgorod+' · '+status(snapshot,'novgorod')+'  /  '+factions.order+' · '+status(snapshot,'order')
   const active=cursor%2===0?first:first==='order'?'novgorod':'order'
   return factions[active]+' to move'
 }
 
 export function watchBattle(id,roster,switchView,rippleAge){
   const $=sel=>document.querySelector(sel)
-  const music=battleMusic()
-  const audio=battleAudio(window,document,music)
-  const sound=$('#sound')
-  function mixer(){
-    const off=audio.muted||!audio.volume
-    sound.title=off?'Turn sound on':'Mute sound'
-    sound.setAttribute('aria-label',sound.title)
-    $('#waves').setAttribute('d',off?'M16 9l6 6m0-6l-6 6':'M16 9q3 3 0 6m3-9q6 6 0 12')
-  }
-  sound.onclick=()=>{
-    audio.set(audio.volume||.6,audio.volume>0 && !audio.muted)
-    mixer()
-  }
-  mixer()
+  const factions=roster.vienna?viennaFactions:peipusFactions
+  const place=roster.vienna?'Vienna · 1683':'Lake Peipus'
+  const music=battleMusic(window,document,roster.vienna?viennaScore:undefined)
+  const audio=battleAudio(window,document,music,{vienna:roster.vienna})
+  soundButton(audio)
 
   const progress=$('#deployment-progress')
   const models=battleFigures(roster,rippleAge,fraction=>{
@@ -75,7 +66,7 @@ export function watchBattle(id,roster,switchView,rippleAge){
       const {winner,reason}=snapshot.view.result
       const turns=snapshot.view.played
       result.dataset.side=winner||'draw'
-      result.querySelector('small').textContent=factions[winner]||'Lake Peipus'
+      result.querySelector('small').textContent=factions[winner]||place
       result.querySelector('h2').textContent=winner?'Victory':'Draw'
       result.querySelector('.verdict-detail').textContent=reasons[reason]+' · '+turns+(turns===1?' turn':' turns')
       result.hidden=false
@@ -109,11 +100,11 @@ export function watchBattle(id,roster,switchView,rippleAge){
     play.disabled=turn.disabled=total===0
     $('#speed').hidden=total===0
     for(const b of $('#speed').children)b.setAttribute('aria-pressed',Number(b.value)===state.speed)
-    $('header small').textContent='Lake Peipus · '+mode
+    $('header small').textContent=place+' · '+mode
     const event=current??state.last
     if(state.deploying)say('Your formation')
     else if(snapshot.phase==='assigning')say('Deployment')
-    else say(describe(state),!ended && !(event && idle(event)))
+    else say(describe(state,factions),!ended && !(event && idle(event)))
     $('#counter').textContent='Turn '+(cursor+(current?1:0))+' / '+total
     turn.max=total
     turn.value=cursor

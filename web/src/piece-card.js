@@ -1,4 +1,4 @@
-import {factions} from './battle-feed.js'
+import {factions,viennaFactions} from './battle-feed.js'
 
 const descriptions={
   Spy:'Defeats the King only when the Spy attacks first. If the King attacks, the Spy falls.',
@@ -34,7 +34,7 @@ export function details(data,owner){
   return {side,place,title,rank,move,note,path:unit?.path}
 }
 
-export function pieceCard(canvas,pick,camera,owner){
+export function pieceCard(canvas,pick,camera,owner,vienna=false){
   const card=document.querySelector('#piece-card')
   const find=selector=>card.querySelector(selector)
   const art=find('img')
@@ -56,7 +56,7 @@ export function pieceCard(canvas,pick,camera,owner){
       previous=key
       const {side,place,title,rank,move,note,path}=details(data,owner())
       card.dataset.side=side
-      find('small').textContent=[factions[side],place].filter(Boolean).join(' · ')
+      find('small').textContent=[(vienna?viennaFactions:factions)[side],place].filter(Boolean).join(' · ')
       find('h2').textContent=title
       find('strong').textContent=rank
       find('b').textContent=move
@@ -64,7 +64,7 @@ export function pieceCard(canvas,pick,camera,owner){
       find('.piece-rank path').setAttribute('d',path??'M50 3L95 50 50 97 5 50Z M50 20L79 50 50 80 21 50Z')
       if(location.pathname.startsWith('/board/')){
         const gear=data.spear?'spear':data.banners?'banner':'shield'
-        const src='/art/'+(side==='order'?'ord':'nov')+'-'+gear+'.webp'
+        const src=vienna?(side==='order'?'/art/pott.webp':'/art/ppol.webp'):'/art/'+(side==='order'?'ord':'nov')+'-'+gear+'.webp'
         if(art.getAttribute('src')!==src){
           art.hidden=false
           art.src=src

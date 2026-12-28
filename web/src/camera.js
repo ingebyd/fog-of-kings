@@ -105,9 +105,9 @@ export class BoardCamera extends OrbitControls {
 
 // Keep the camera on the near side of the opposing deployment, including
 // after focusing or panning. Translate the pivot with it to preserve yaw.
-export function constrainView(camera, pivot, {order=false,replay=false,armySize=20}={}) {
+export function constrainView(camera, pivot, {order=false,replay=false,armySize=20}={}, maxHeight=.85) {
   const x = T.MathUtils.clamp(pivot.x,-5,5)-pivot.x
-  const y = T.MathUtils.clamp(pivot.y,0,.85)-pivot.y
+  const y = T.MathUtils.clamp(pivot.y,0,maxHeight)-pivot.y
   const side=order?-1:1
   const front=armySize===40?-1.5:-3.5
   const pan=T.MathUtils.clamp(pivot.z,-5,5)-pivot.z

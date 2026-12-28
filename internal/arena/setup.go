@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS setups (
  expires INTEGER NOT NULL,
  guest TEXT
 );
+CREATE TABLE IF NOT EXISTS battle_eras (
+ battle TEXT PRIMARY KEY REFERENCES setups(battle),
+ era TEXT NOT NULL CHECK(era IN ('peipus','vienna'))
+);
 CREATE TABLE IF NOT EXISTS claims (
  battle TEXT NOT NULL REFERENCES setups(battle),
  player TEXT NOT NULL CHECK(player IN ('host','guest')),
@@ -67,6 +71,7 @@ const (
 )
 
 type setup struct {
+	era         string
 	version     int
 	side        string // The creator's choice: an army or random.
 	visibility  string
@@ -76,10 +81,11 @@ type setup struct {
 }
 
 func (s setup) format() string {
+	title := eraByID(s.era).Label + " · "
 	if engine.IsCompactVersion(s.version) {
-		return "20 vs 20"
+		return title + "20 vs 20"
 	}
-	return "40 vs 40"
+	return title + "40 vs 40"
 }
 
 func (s setup) waiting() bool { return s.agents < 2 }
@@ -134,13 +140,16 @@ func (s *Server) playerInvitation(id, player string) string {
 func (s *Server) linkCode(id string) string { return s.sign("link/" + id)[:32] }
 
 type choice struct {
+	Era              string
 	Side, Visibility string
 	Minutes, Limit   int // For the battle on each side's clock and for one move.
 	ArmySize         int
 }
 
 func (c choice) valid() bool {
-	return (c.ArmySize == engine.ArmySize || c.ArmySize == engine.CompactArmySize) && slices.Contains([]string{random, string(engine.Novgorod), string(engine.Order)}, c.Side) &&
+	e := eraByID(c.Era)
+	return e != nil && (c.Side == random || e.seat(c.Side) != "") &&
+		(c.ArmySize == engine.ArmySize || c.ArmySize == engine.CompactArmySize) &&
 		slices.Contains([]string{open, private, own}, c.Visibility) &&
 		slices.Contains(battleMinutes, c.Minutes) && slices.Contains(moveMinutes, c.Limit)
 }
@@ -148,6 +157,9 @@ func (c choice) valid() bool {
 func (s *Server) createBattle(ctx context.Context, requestID, account string, c choice) (string, error) {
 	if !c.valid() {
 		return "", errInput
+	}
+	if c.Side != random {
+		c.Side = string(eraByID(c.Era).seat(c.Side))
 	}
 	wait := privateWait
 	if c.Visibility == open {
@@ -185,6 +197,9 @@ func (s *Server) createBattle(ctx context.Context, requestID, account string, c 
 		_, err = tx.ExecContext(ctx, "INSERT INTO setups(battle,side,visibility,expires,guest) VALUES(?,?,?,?,?)",
 			id, c.Side, c.Visibility, time.Now().Add(wait).Unix(), second)
 		if err == nil {
+			_, err = tx.ExecContext(ctx, "INSERT INTO battle_eras(battle,era) VALUES(?,?)", id, c.Era)
+		}
+		if err == nil {
 			err = insertClock(ctx, tx, id, c.Minutes, c.Limit)
 		}
 		return id, err
@@ -197,10 +212,11 @@ type querier interface {
 
 func loadSetup(ctx context.Context, q querier, id string) (setup, error) {
 	var p setup
-	err := q.QueryRowContext(ctx, `SELECT b.version, s.side, s.visibility, s.expires, h.account, coalesce(s.guest,''),
+	err := q.QueryRowContext(ctx, `SELECT coalesce(e.era,'peipus'), b.version, s.side, s.visibility, s.expires, h.account, coalesce(s.guest,''),
 		(SELECT count(*) FROM claims c WHERE c.battle=s.battle)
-		FROM setups s JOIN battles b ON b.id=s.battle JOIN battle_hosts h ON h.battle=s.battle WHERE s.battle=?`, id).
-		Scan(&p.version, &p.side, &p.visibility, &p.expires, &p.host, &p.guest, &p.agents)
+		FROM setups s JOIN battles b ON b.id=s.battle JOIN battle_hosts h ON h.battle=s.battle
+		LEFT JOIN battle_eras e ON e.battle=s.battle WHERE s.battle=?`, id).
+		Scan(&p.era, &p.version, &p.side, &p.visibility, &p.expires, &p.host, &p.guest, &p.agents)
 	return p, err
 }
 
@@ -299,7 +315,7 @@ func gone(ctx context.Context, tx *sql.Tx, id string) error {
 }
 
 // playerFor finds whose agent is calling. The account decides. Prompts from
-// before the battle codes carry an invitation instead.
+// before the battle codes and Vienna self-play prompts carry an invitation.
 func (s *Server) playerFor(ctx context.Context, tx *sql.Tx, p setup, id, account string, credential []byte, c claim) (string, error) {
 	if c.Invitation != "" {
 		for _, name := range []string{host, guest} {
@@ -316,9 +332,9 @@ func (s *Server) playerFor(ctx context.Context, tx *sql.Tx, p setup, id, account
 		return host, nil
 	case p.host != p.guest:
 		return guest, nil
-	case c.Side != "" && c.Side == p.army(host):
+	case c.Side != "" && string(c.Side) == p.faction(host):
 		return host, nil
-	case c.Side != "" && c.Side == p.army(guest):
+	case c.Side != "" && string(c.Side) == p.faction(guest):
 		return guest, nil
 	}
 	var player string
@@ -410,6 +426,8 @@ type playerState struct {
 }
 
 type players struct {
+	ArmySize int         `json:"armySize"`
+	Era      string      `json:"era"`
 	You      playerState `json:"you"`
 	Opponent playerState `json:"opponent"`
 }
@@ -442,7 +460,10 @@ func playersFor(ctx context.Context, tx *sql.Tx, id, account string, g *engine.G
 		}
 		return out, err
 	}
-	var out players
+	out := players{Era: p.era, ArmySize: engine.ArmySize}
+	if engine.IsCompactVersion(p.version) {
+		out.ArmySize = engine.CompactArmySize
+	}
 	you, them := host, guest
 	if account != p.host {
 		you, them = guest, host
@@ -525,7 +546,7 @@ func (s *Server) battlePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, true, err)
 		return
 	}
-	out.Battle, out.Army, out.Visibility, out.Waiting = id, p.army(you), p.visibility, p.waiting()
+	out.Era, out.Battle, out.Army, out.Visibility, out.Waiting = p.era, id, p.faction(you), p.visibility, p.waiting()
 	out.Alone = you == host && p.guest == "" && p.agents == 0
 	out.Accepted, out.Guest = p.guest != "", you == guest
 	if out.Pace, err = pace(ctx, s.db, id); err != nil {
@@ -547,7 +568,13 @@ func (s *Server) battlePage(w http.ResponseWriter, r *http.Request) {
 			out.Prompts = append(out.Prompts, prompt{Battle: id, Invitation: s.playerInvitation(id, guest)})
 		}
 	} else if p.visibility == own {
-		out.Prompts = []prompt{{Battle: id, Side: p.army(host)}, {Battle: id, Side: p.army(guest)}}
+		out.Prompts = []prompt{{Battle: id, Side: p.faction(host)}, {Battle: id, Side: p.faction(guest)}}
+		// The published 0.3.1 bridge only accepts Peipus army names.
+		// Invitations distinguish the two agents even on that version.
+		if p.era == "vienna" {
+			out.Prompts[0].Invitation = s.playerInvitation(id, host)
+			out.Prompts[1].Invitation = s.playerInvitation(id, guest)
+		}
 	}
 	s.render(w, http.StatusOK, out)
 }
@@ -677,7 +704,7 @@ func (s *Server) joinPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Pace = p.format() + " · " + out.Pace
-	out.View, out.Battle, out.Army, out.Path = "invite", id, p.army(guest), path
+	out.Era, out.View, out.Battle, out.Army, out.Path = p.era, "invite", id, p.faction(guest), path
 	s.render(w, http.StatusOK, out)
 }
 
@@ -691,15 +718,17 @@ type portrait struct {
 // battles appear to their two players alone.
 type duel struct {
 	ID, Mood, State, Note, Go string // Mood: live, win, loss, draw, wait or open.
-	Army                      engine.Side
+	Army                      string
+	Seat                      engine.Side
 	You, Them                 portrait
 }
 
-func newDuel(id string, side engine.Side, mood, rival string) duel {
+func (s setup) newDuel(id string, side engine.Side, mood, rival string) duel {
 	drawn := side != ""
-	left, right := armyOf(side), armyOf(opponent(side))
-	if !drawn {
-		left, right = armies[0], armies[1]
+	pair := eraByID(s.era).Armies
+	left, right := pair[0], pair[1]
+	if side == engine.Order {
+		left, right = right, left
 	}
 	label := func(a banner) string {
 		if drawn {
@@ -710,7 +739,10 @@ func newDuel(id string, side engine.Side, mood, rival string) duel {
 	if rival == "" {
 		rival = "Opponent"
 	}
-	d := duel{ID: id, Mood: mood, Army: side}
+	d := duel{ID: id, Mood: mood, Seat: side}
+	if drawn {
+		d.Army = left.Side
+	}
 	d.You = portrait{left.Art, "You", label(left), left.Looks != "right", !drawn || mood == "open"}
 	d.Them = portrait{right.Art, rival, label(right), right.Looks != "left", !drawn || mood == "wait"}
 	return d
@@ -762,7 +794,7 @@ func (s *Server) arena(ctx context.Context, account string) (mine, free []duel, 
 			if err != nil {
 				return false, err
 			}
-			d := newDuel(id, p.army(guest), "open", rival)
+			d := p.newDuel(id, p.army(guest), "open", rival)
 			d.State = "Open seat"
 			t, err := loadClock(ctx, tx, id)
 			if err != nil {
@@ -805,7 +837,7 @@ func myDuel(ctx context.Context, tx *sql.Tx, id, account string) (duel, error) {
 				note, rival = "Private, by link", "Your friend"
 			}
 		}
-		d := newDuel(id, p.army(you), mood, rival)
+		d := p.newDuel(id, p.army(you), mood, rival)
 		d.State, d.Note, d.Go = state, note, "Open"
 		d.Note = p.format() + " · " + d.Note
 		return d, nil
@@ -819,7 +851,7 @@ func myDuel(ctx context.Context, tx *sql.Tx, id, account string) (duel, error) {
 	if err != nil {
 		return duel{}, err
 	}
-	d := newDuel(id, side, "live", rival)
+	d := p.newDuel(id, side, "live", rival)
 	d.State, d.Note, d.Go = "Getting ready", "Agents are assigning roles", "Open"
 	result := g.Result()
 	switch {
@@ -859,33 +891,77 @@ func pace(ctx context.Context, q querier, id string) (string, error) {
 type prompt struct {
 	Battle     string
 	Player     string
-	Side       engine.Side
+	Side       string
 	Invitation string
 }
 
 // banner is an army as the site shows it. A new one needs an entry here and its art in site/art.
 type banner struct {
-	Side           engine.Side
+	Side           string
 	Name, The, Art string
 	Looks          string // Where the portrait faces.
 	Table          string // The board with this army on the left.
 }
 
 var armies = []banner{
-	{engine.Novgorod, "Novgorod", "Novgorod", "pnov", "right", "nov"},
-	{engine.Order, "Crusader Order", "the Crusader Order", "pord", "left", "ord"},
+	{"novgorod", "Novgorod", "Novgorod", "pnov", "right", "nov"},
+	{"order", "Crusader Order", "the Crusader Order", "pord", "left", "ord"},
 }
 
-func armyOf(side engine.Side) banner {
-	for _, a := range armies {
-		if a.Side == side {
-			return a
+type era struct {
+	ID, Label string
+	Armies    []banner
+}
+
+var eras = []era{
+	{"peipus", "Lake Peipus · 1242", armies},
+	{"vienna", "Vienna · 1683", []banner{
+		{"poland", "Poland", "Poland", "ppol", "right", "vienna"},
+		{"ottomans", "Ottoman Empire", "the Ottoman Empire", "pott", "left", "vienna"},
+	}},
+}
+
+func eraByID(id string) *era {
+	for i := range eras {
+		if eras[i].ID == id {
+			return &eras[i]
 		}
 	}
-	return armies[0]
+	return nil
 }
 
-func armyName(side engine.Side) string { return armyOf(side).The }
+// The journal uses the original two seat IDs for every era. Never accept
+// a faction from a different pair, even when it occupies the same seat.
+func (e era) seat(faction string) engine.Side {
+	switch faction {
+	case e.Armies[0].Side:
+		return engine.Novgorod
+	case e.Armies[1].Side:
+		return engine.Order
+	}
+	return ""
+}
+
+func (s setup) faction(player string) string {
+	switch s.army(player) {
+	case engine.Novgorod:
+		return eraByID(s.era).Armies[0].Side
+	case engine.Order:
+		return eraByID(s.era).Armies[1].Side
+	}
+	return ""
+}
+
+func armyName(side string) string {
+	for _, e := range eras {
+		for _, a := range e.Armies {
+			if a.Side == side {
+				return a.The
+			}
+		}
+	}
+	return ""
+}
 
 var wordEnd = regexp.MustCompile(`(\p{Ll})(\p{Lu})`)
 

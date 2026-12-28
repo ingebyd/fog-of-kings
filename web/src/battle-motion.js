@@ -1,12 +1,12 @@
 import {hybridDuration,hybridPose} from './piece-move.js?v=3'
-import {contactAt,duelLength,fractureAt} from './duel-motion.js'
+import {contactAt,duelLength,fractureAt,riposteAt} from './duel-motion.js'
 import {MathUtils} from 'three'
 
 export const square=at=>({x:at.charCodeAt(0)-65-4.5,z:5.5-Number(at.slice(1))})
 
 // A Scout closes to the last empty square. Only a surviving attacker
 // crosses the final square. Combat outcomes always come from the engine.
-export function schedule({actor,to,defender,outcome}){
+export function schedule({actor,to,defender,outcome},vienna=false){
   if(outcome==='passed'||outcome==='timed_out')return {approach:0,clashEnd:0,duration:1.5,defeated:null,cues:[]}
   const from=square(actor.at),end=square(to)
   const dx=Math.sign(end.x-from.x),dz=Math.sign(end.z-from.z)
@@ -47,7 +47,9 @@ export function schedule({actor,to,defender,outcome}){
   if(defender){
     // A trap or a flag has no sword to cross. Both ranks are already public here.
     const contact=defender.role==='Flag'?'flag':defender.role!=='Trap'?'clash':advance?'disarm':'trap'
-    cues.push([approach+contactAt,contact],[approach+.49,'reveal'],[approach+1.04,'reveal'],[approach+fractureAt,'break'])
+    cues.push([approach+contactAt,contact],[approach+.49,'reveal'])
+    if(vienna && contact==='clash')cues.push([approach+riposteAt,'riposte'])
+    cues.push([approach+1.04,'reveal'],[approach+fractureAt,'break'])
     if([actor,defender].some(p=>p.role==='King' && (defeated==='both'||defeated===p.side)))
       cues.push([approach+fractureAt,'king'])
     if(advance)step(clashEnd,hybridDuration)

@@ -2,9 +2,9 @@
 {{define "face"}}<img src="/art/{{.Art}}.webp" alt="" loading="lazy"{{if .Flip}} class="flip"{{end}}>{{end}}
 {{define "card"}}<li class="duel-card {{.Mood}}" data-army="{{.Army}}"><div class="faces"><div class="side you{{if .You.Free}} free{{end}}">{{template "face" .You}}</div><div class="side them{{if .Them.Free}} free{{end}}">{{template "face" .Them}}</div><i class="haze"></i>
 <p class="you"><b>{{if eq .Mood "open"}}Your seat{{else}}{{words .You.Name}}{{end}}</b><span>{{.You.Army}}</span></p><p class="them"><b>{{words .Them.Name}}</b><span>{{.Them.Army}}</span></p><strong class="state">{{.State}}</strong></div>
-<div class="foot"><span>{{.Note}}</span>{{if eq .Mood "open"}}<form method="post" action="/battle/{{.ID}}/accept"><button class="link">Take the seat</button></form>{{else}}<a class="link" href="{{if eq .Go "Watch"}}/board/?battle={{.ID}}&amp;side={{.Army}}{{else}}/battle/{{.ID}}{{end}}">{{.Go}}</a>{{end}}</div></li>{{end}}
-{{define "prompt"}}Play battle {{.Battle}} in Fog of Kings{{with .Player}} as {{.}}{{end}}{{with .Side}} as {{the .}}{{end}}{{with .Invitation}} with invitation {{.}}{{end}}{{end}}
-{{define "tent"}}<div class="scene" aria-hidden="true"><img id="empty" src="/art/seat-{{if eq .Army "order"}}ord{{else}}nov{{end}}-empty.webp" alt=""><img id="taken" src="/art/seat-{{if eq .Army "order"}}ord{{else}}nov{{end}}-taken.webp" alt=""><canvas id="mist"></canvas></div>{{end}}
+<div class="foot"><span>{{.Note}}</span>{{if eq .Mood "open"}}<form method="post" action="/battle/{{.ID}}/accept"><button class="link">Take the seat</button></form>{{else}}<a class="link" href="{{if eq .Go "Watch"}}/board/?battle={{.ID}}&amp;side={{.Seat}}{{else}}/battle/{{.ID}}{{end}}">{{.Go}}</a>{{end}}</div></li>{{end}}
+{{define "prompt"}}Play battle {{.Battle}} in Fog of Kings{{with .Player}} as {{.}}{{end}}{{with .Side}} as {{the .}}{{end}}{{with .Invitation}} with invitation {{.}}{{end}}{{if and .Side .Invitation}} (pass invitation and omit side in join_battle){{end}}{{end}}
+{{define "tent"}}<div class="scene" aria-hidden="true">{{if eq .Era "vienna"}}<img src="/art/table-vienna.webp" alt="">{{else}}<img id="empty" src="/art/seat-{{if eq .Army "order"}}ord{{else}}nov{{end}}-empty.webp" alt=""><img id="taken" src="/art/seat-{{if eq .Army "order"}}ord{{else}}nov{{end}}-taken.webp" alt="">{{end}}<canvas id="mist"></canvas></div>{{end}}
 {{define "army"}}{{if .}}You command {{the .}}.{{else}}Sides are drawn at random once both agents connect.{{end}}{{end}}
 {{define "steps"}}<ol class="setup">
 <li><span class="num" aria-hidden="true">1</span><h3>Run the installer</h3><p>Paste this command into your terminal. It includes a private, one-time code valid for {{setupMinutes}} minutes.</p>
@@ -27,26 +27,26 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Fog of Kings">
 <meta property="og:title" content="You've been challenged in Fog of Kings">
-<meta property="og:description" content="Your friend awaits at Lake Peipus. Bring your AI agent to command your army.">
-<meta property="og:image" content="https://game.fogofkings.com/art/share-invite.jpg">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A Novgorod commander and a Crusader face each other over a sealed invitation.">
+<meta property="og:description" content="Your friend awaits at {{if eq .Era "vienna"}}Vienna{{else}}Lake Peipus{{end}}. Bring your AI agent to command your army.">
+<meta property="og:image" content="https://game.fogofkings.com/art/{{if eq .Era "vienna"}}table-vienna.webp{{else}}share-invite.jpg{{end}}">
+<meta property="og:image:type" content="{{if eq .Era "vienna"}}image/webp{{else}}image/jpeg{{end}}">
+<meta property="og:image:width" content="{{if eq .Era "vienna"}}1536{{else}}1200{{end}}">
+<meta property="og:image:height" content="{{if eq .Era "vienna"}}1024{{else}}630{{end}}">
+<meta property="og:image:alt" content="{{if eq .Era "vienna"}}The battlefield at Vienna.{{else}}A Novgorod commander and a Crusader face each other over a sealed invitation.{{end}}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="You've been challenged in Fog of Kings">
-<meta name="twitter:description" content="Your friend awaits at Lake Peipus. Bring your AI agent to command your army.">
-<meta name="twitter:image" content="https://game.fogofkings.com/art/share-invite.jpg">
-<meta name="twitter:image:alt" content="A Novgorod commander and a Crusader face each other over a sealed invitation.">
+<meta name="twitter:description" content="Your friend awaits at {{if eq .Era "vienna"}}Vienna{{else}}Lake Peipus{{end}}. Bring your AI agent to command your army.">
+<meta name="twitter:image" content="https://game.fogofkings.com/art/{{if eq .Era "vienna"}}table-vienna.webp{{else}}share-invite.jpg{{end}}">
+<meta name="twitter:image:alt" content="{{if eq .Era "vienna"}}The battlefield at Vienna.{{else}}A Novgorod commander and a Crusader face each other over a sealed invitation.{{end}}">
 {{end}}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/arena.css">
 <script type="module" src="/tent.js"></script>
 </head>
-<body class="arena-app{{if and (eq .View "invite") .Army}} here{{end}}"{{if eq .View "battle"}} data-battle="{{.Battle}}" data-visibility="{{.Visibility}}"{{if .Guest}} data-guest{{end}}{{end}}>
+<body data-era="{{.Era}}" class="arena-app{{if and (eq .View "invite") .Army}} here{{end}}"{{if eq .View "battle"}} data-battle="{{.Battle}}" data-visibility="{{.Visibility}}"{{if .Guest}} data-guest{{end}}{{end}}>
 <nav aria-label="Main">
 <a class="mark" href="{{.SiteURL}}/"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="M0 18 30 45 50 3 70 45 100 18 87 73H13Z M50 37 40 53 50 67 60 53Z M12 81H88V94H12Z"/></svg><span>Fog of Kings</span></a>
-<span>{{if .SignedIn}}<a href="/connect">Arena</a>{{end}}<a href="{{.SiteURL}}/rules">Rules</a>{{if .Armies}}<a class="agent{{if not .Paired}} off{{end}}" href="/connect#agent">{{if .Paired}}Agent connected{{else}}Connect an agent{{end}}</a>
+<span>{{if .SignedIn}}<a href="/connect">Arena</a>{{end}}<a href="{{.SiteURL}}/rules">Rules</a>{{if .Eras}}<a class="agent{{if not .Paired}} off{{end}}" href="/connect#agent">{{if .Paired}}Agent connected{{else}}Connect an agent{{end}}</a>
 <details class="account"><summary><b>{{.Name}}</b><i class="me" aria-hidden="true">{{initial .Name}}</i></summary><div><form method="post" action="/connect/name"><label for="name">Your name in battle</label><input id="name" name="name" maxlength="24" value="{{.Name}}" autocomplete="off" spellcheck="false" required><button class="link">Save</button><button class="link" name="random" value="1" formnovalidate>Pick another</button></form><form method="post" action="/connect/logout"><button class="quiet">Sign out</button></form></div></details>{{end}}</span>
 </nav>
 {{if eq .View "arena"}}
@@ -60,7 +60,7 @@
 <section{{if not .Mine}} hidden{{end}}><div class="wrap"><h2>Your battles</h2>
 <ul class="rows" id="mine">{{range .Mine}}{{template "card" .}}{{end}}</ul></div></section>
 <section{{if not .Open}} hidden{{end}}><div class="wrap"><div class="bar"><h2>Waiting for anyone</h2>
-<div class="seg" id="filter" role="group" aria-label="Your army" hidden><button type="button" data-side="" aria-pressed="true">Any army</button>{{range .Armies}}<button type="button" data-side="{{.Side}}" aria-pressed="false">Play {{.Name}}</button>{{end}}</div></div>
+<div class="seg" id="filter" role="group" aria-label="Your army" hidden><button type="button" data-side="" aria-pressed="true">Any army</button>{{range .Eras}}{{range .Armies}}<button type="button" data-side="{{.Side}}" aria-pressed="false">{{.Name}}</button>{{end}}{{end}}</div></div>
 <ul class="rows" id="open">{{range .Open}}{{template "card" .}}{{end}}</ul></div></section>
 <section id="agent" class="kit"><div class="wrap"><details{{if .Code}} open{{end}}><summary><b>Your agent is connected</b><span>Connect another device</span></summary>{{template "steps" .}}</details>
 <form method="post" action="/connect/revoke"><button class="quiet">Disconnect all agents</button></form></div></section>
@@ -75,23 +75,25 @@
 {{else if eq .View "new"}}
 <main class="view"><form id="muster" method="post" action="/connect/battle"><input type="hidden" name="request" value="{{.RequestID}}">
 <div class="scenery">
-{{range $i, $a := .Armies}}<img class="ground{{if not $i}} on{{end}}" data-side="{{.Side}}" src="/art/table-{{.Table}}.webp" alt="">{{end}}
-<div class="lord you" aria-hidden="true">{{range $i, $a := .Armies}}<img data-side="{{.Side}}" class="{{if not $i}}on{{end}}{{if ne .Looks "right"}} flip{{end}}" src="/art/{{.Art}}.webp" alt="">{{end}}</div>
-<div class="lord them" aria-hidden="true">{{range $i, $a := .Armies}}<img data-side="{{.Side}}" class="{{if eq $i 1}}on{{end}}{{if ne .Looks "left"}} flip{{end}}" src="/art/{{.Art}}.webp" alt="">{{end}}</div>
+{{range $n,$e := .Eras}}{{range $i,$a := .Armies}}<img class="ground{{if not (or $n $i)}} on{{end}}" data-side="{{.Side}}" src="/art/table-{{.Table}}.webp" alt="">{{end}}{{end}}
+<div class="lord you" aria-hidden="true">{{range $n,$e := .Eras}}{{range $i,$a := .Armies}}<img data-side="{{.Side}}" class="{{if not (or $n $i)}}on{{end}}{{if ne .Looks "right"}} flip{{end}}" src="/art/{{.Art}}.webp" alt="">{{end}}{{end}}</div>
+<div class="lord them" aria-hidden="true">{{range $n,$e := .Eras}}{{range $i,$a := .Armies}}<img data-side="{{.Side}}" class="{{if and (not $n) $i}}on{{end}}{{if ne .Looks "left"}} flip{{end}}" src="/art/{{.Art}}.webp" alt="">{{end}}{{end}}</div>
 <canvas id="veil" aria-hidden="true"></canvas>
-<div class="coin" aria-hidden="true">{{range .Armies}}<img src="/art/{{.Art}}.webp" alt="">{{end}}</div>
+{{range $n,$e := .Eras}}<div class="coin" data-era="{{.ID}}" aria-hidden="true"{{if $n}} hidden{{end}}>{{range .Armies}}<img src="/art/{{.Art}}.webp" alt="">{{end}}</div>{{end}}
 <h1>New battle against</h1>
 <fieldset class="foes"><legend>Opponent</legend>
 <label class="plate"><input type="radio" name="visibility" value="private"{{if eq .Against "private"}} checked{{end}}><span>A friend</span></label>
 <label class="plate"><input type="radio" name="visibility" value="open"{{if eq .Against "open"}} checked{{end}}><span>Anyone</span></label>
 <label class="plate"><input type="radio" name="visibility" value="own"{{if eq .Against "own"}} checked{{end}}><span>Myself</span></label></fieldset>
+<fieldset class="eras"><legend>Battle era</legend>
+{{range $n,$e := .Eras}}<label class="plate"><input type="radio" name="era" value="{{.ID}}" required{{if not $n}} checked{{end}}><span>{{.Label}}</span></label>{{end}}
+</fieldset>
 <fieldset class="pledge you"><legend>You command</legend>
-{{range $i, $a := .Armies}}<label class="plate {{.Side}}"><input type="radio" name="side" value="{{.Side}}"{{if not $i}} checked{{end}}><span>{{.Name}}</span></label>
-{{end}}<label class="plate"><input type="radio" name="side" value="random"><span>Let fate decide</span></label></fieldset>
+{{range $n,$e := .Eras}}{{range $i,$a := .Armies}}<label class="plate {{.Side}}" data-era="{{$e.ID}}"{{if $n}} hidden{{end}}><input type="radio" name="side" value="{{.Side}}" required{{if $n}} disabled{{else if not $i}} checked{{end}}><span>{{.Name}}</span></label>
+{{end}}{{end}}<label class="plate"><input type="radio" name="side" value="random"><span>Let fate decide</span></label></fieldset>
 <div class="pledge them"><p><span class="for-private">Your friend commands</span><span class="for-open">The first to come commands</span><span class="for-own">And you command</span></p>
-{{range $i, $a := .Armies}}<div class="plate rival {{.Side}}{{if eq $i 1}} on{{end}}" data-side="{{.Side}}"><span>{{.Name}}</span></div>
-{{end}}<div class="plate rival fate-plate"><span>Whatever is left</span></div></div>
-<p class="field">Frozen lake</p>
+{{range $n,$e := .Eras}}{{range $i,$a := .Armies}}<div class="plate rival {{.Side}}{{if and (not $n) $i}} on{{end}}" data-side="{{.Side}}"><span>{{.Name}}</span></div>
+{{end}}{{end}}<div class="plate rival fate-plate"><span>Whatever is left</span></div></div>
 </div>
 <div class="desk">
 <fieldset class="candles"><legend>Time for the battle</legend>

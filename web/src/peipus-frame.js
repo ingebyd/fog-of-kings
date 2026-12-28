@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {place,material,slab,painted,batch,random} from './objects.js'
 
-function engraving(){
+export function engraving(name){
   return painted(1536,180,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h)
     for(const [i,v] of [[0,'#845531'],[.1,'#e1af71'],[.58,'#c59a61'],[1,'#82502c']])g.addColorStop(i,v)
@@ -18,7 +18,6 @@ function engraving(){
     c.font='bold 112px Georgia, serif'
     c.textAlign='center'
     c.textBaseline='middle'
-    const name='LAKE PEIPUS · 1242'
     c.fillStyle='#ffecad'
     c.fillText(name,w/2,h/2+10)
     c.fillStyle='#29190e'
@@ -51,7 +50,7 @@ function fittings(){
 
 // A raised central rib on each leaf catches the grazing light. Merge all
 // the leaves of a spray before sharing it between the four corners.
-function leaves(x,y,angles,length){
+export function leaves(x,y,angles,length){
   const pieces=[]
   for(const angle of angles){
     const leaf=new T.Shape()
@@ -167,7 +166,7 @@ export function frame(scene,oak,ice){
   place(scene,slab(10.04,.46,10.04),dark,0,-.259,0,false)
   place(scene,slab(3.04,.372,.049,.023),dark,0,-.23,5.19)
   place(scene,slab(3,.346,.052,.018),gold,0,-.23,5.202)
-  const title=engraving()
+  const title=engraving('LAKE PEIPUS · 1242')
   place(scene,new T.PlaneGeometry(2.975,.327),material(0xffffff,.13,.46,{map:title,bumpMap:title,bumpScale:.009}),0,-.23,5.23,false)
   const pins=[]
   for(const x of [-1.425,1.425])for(const y of [-.345,-.23,-.115])pins.push({x,y,z:5.23,s:.025})

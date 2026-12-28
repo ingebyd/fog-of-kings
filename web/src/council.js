@@ -137,7 +137,7 @@ function manuscript(parent,chart){
   place(page,paper,surface(chart,true),0,0,0,false)
 }
 
-function candle(parent,[x,z,h,r],bloom){
+export function candle(parent,[x,z,h,r],bloom){
   const holder=group(parent,x,0,z)
   shadow(holder,5.8*r,5.8*r,.009,0,.03)
   lathe(holder,[[0,0],[r*1.61,0],[r*1.7,.043],[r*1.78,.124],
@@ -435,14 +435,18 @@ export function council(scene,oak,chart,silver,winter,weapon,embossing){
   purse(desk,oak)
   const rippleAge=chalice(desk,embossing)
   coins(desk,silver)
-  const halo=painted(256,256,c=>{
+  const halo=candleHalo()
+  for(const site of lights)candle(desk,site,halo)
+  hall(scene,desk,surface(oak),halo,candle,winter)
+  return rippleAge
+}
+
+export function candleHalo(){
+  return painted(256,256,c=>{
     const g=c.createRadialGradient(128,128,0,128,128,128)
     for(const [at,color] of [[0,'#fff8d2ff'],[.044,'#ffcb5ede'],[.102,'#ffa321aa'],
       [.23,'#ff7e1366'],[.52,'#ff610d29'],[1,'#f7550000']])g.addColorStop(at,color)
     c.fillStyle=g
     c.fillRect(0,0,256,256)
   })
-  for(const site of lights)candle(desk,site,halo)
-  hall(scene,desk,surface(oak),halo,candle,winter)
-  return rippleAge
 }

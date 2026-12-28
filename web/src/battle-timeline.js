@@ -1,5 +1,5 @@
 import {idle,initialPosition,lossesAt,positionAt,resolveTurn,syncHistory} from './battle-feed.js'
-import {schedule} from './battle-motion.js'
+import {schedule} from './battle-motion.js?v=sabres2'
 import {kneelAt} from './duel-motion.js'
 
 // Receiving turns never advances the displayed cursor. A player can
@@ -96,7 +96,7 @@ export function timeline(figures,sound,refresh,from){
     }
     if(!event)return changed?'motion':false
     if(!plan){
-      plan=schedule(event)
+      plan=schedule(event,figures.vienna)
       status()
     }
     const prev=time

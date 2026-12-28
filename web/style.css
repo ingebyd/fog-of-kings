@@ -71,6 +71,13 @@ p span{color:#ffda9b}
 .lake:after{content:none}
 .lake header{text-shadow:0 1px 3px #0b1525,0 2px 10px #101420,0 0 17px #101420}
 .lake small{color:#ffe0a7}
+@media(max-width:970px){
+ .miniature-preview aside{top:76px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}
+}
+@media(max-width:860px){
+ .miniature-preview aside{top:57px}
+ .miniature-preview aside button{font-size:12px;max-width:84px}
+}
 @media(max-width:515px){nav button{font-size:min(10px,2.2vw)}}
 #battle-mark{position:fixed;top:0;left:0;z-index:1;display:none;pointer-events:none;overflow:visible;filter:drop-shadow(0 2px 2px #0c0808db) drop-shadow(0 5px 9px #1109068c)}
 
@@ -104,7 +111,7 @@ p span{color:#ffda9b}
 }
 
 #transport,#hud,#sound,.match :is(aside button:not(#sound),footer nav,footer p){display:none}
-.match #sound{display:flex}
+.match #sound,.vienna #sound{display:flex}
 .match #transport:not([hidden]),.match #match-status:not([hidden]){
  display:flex;align-items:center;justify-content:center;gap:8px;color:#f8e5bd;
  background:#10161cf2;border:1px solid #ffda9538;box-shadow:0 4px 16px #0004;border-radius:9px;
@@ -123,6 +130,8 @@ p span{color:#ffda9b}
 /* Rank plates of each army: enamel inside a brass rim with cut corners. */
 .clock{--cut:9px;--enamel:linear-gradient(100deg,#2b409a,#141e55 58%,#0d143a);--rim:linear-gradient(#a98a5c,#5d452b)}
 .clock[data-side=order]{--enamel:linear-gradient(260deg,#94232f,#4e101a 58%,#2c0910)}
+.vienna .clock[data-side=novgorod]{--enamel:linear-gradient(100deg,#94232f,#4e101a 58%,#2c0910)}
+.vienna .clock[data-side=order]{--enamel:linear-gradient(260deg,#175a44,#10392c 58%,#06231c)}
 .clock:not([hidden]){position:relative;isolation:isolate;margin:0;padding:0 18px;min-height:44px;display:flex;gap:16px;align-items:center;justify-content:space-between;color:#d9cfc0;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #0009;filter:drop-shadow(0 3px 7px #0008)}
 .clock:before,.clock:after{content:"";position:absolute;z-index:-1;inset:0;background:var(--rim);clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut))}
 .clock:after{inset:1.5px;background:linear-gradient(#ffffff1f,#fff0 45%,#0000004d),var(--enamel)}
@@ -209,6 +218,10 @@ p span{color:#ffda9b}
 }
 #battle-result[data-side=novgorod]{--portrait:url('/art/pnov.webp');--ink:#091527;--glint:#4262a947}
 #battle-result[data-side=order]{--portrait:url('/art/pord.webp');--ink:#220d12;--glint:#9a354147}
+.vienna #battle-result[data-side=novgorod]{--portrait:url('/art/ppol.webp');--ink:#220d12;--glint:#9a354147}
+.vienna #battle-result[data-side=order]{--portrait:url('/art/pott.webp');--ink:#071e17;--glint:#2e775647}
+.vienna #piece-card[data-side=novgorod] .piece-heading{background:linear-gradient(120deg,#591d26,#290f18)}
+.vienna #piece-card[data-side=order] .piece-heading{background:linear-gradient(120deg,#18543d,#071e17)}
 #battle-result[data-side=draw] .verdict:after{background-size:auto,auto,auto 100%,auto}
 #battle-result:not([hidden])~#hud #match-status{visibility:hidden}
 .verdict{

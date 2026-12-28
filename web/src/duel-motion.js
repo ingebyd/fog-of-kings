@@ -7,6 +7,9 @@ export const ranks={
   draw:{novgorod:7,order:7}
 }
 export const contactAt=.16
+// The two contacts in sabres.mp3 are separated by a short silent seam.
+export const sabreGap=.45
+export const riposteAt=contactAt+sabreGap
 export const fractureAt=1.91
 export const kneelAt=2.41
 export const duelLength=result=>result==='draw'?2.84:3.94
@@ -16,7 +19,7 @@ export function reveal(t,result,defeated){
   const loser=defeated??(result==='draw'?null:result==='win'?'order':'novgorod')
   const rise=ease(0,.4)
   return {
-    rippleAge:t>contactAt && t<contactAt+1.4?t-contactAt:0,
+    time:t,rippleAge:t>contactAt && t<contactAt+1.4?t-contactAt:0,
     rise,opacity:rise*(1-ease(2.53,2.84)),left:ease(.49,.77),right:ease(1.04,1.32),
     drift:ease(0,.76),mist:ease(0,.18)*(1-ease(.45,.76)),
     glint:ease(.21,.37)*(1-ease(.37,.61)),

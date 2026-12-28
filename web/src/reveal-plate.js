@@ -26,8 +26,8 @@ function show(plate,face,opacity){
 
 // Attach after binding the kneeling rig. Each side gets its own physical
 // plate, but only the owner's view may read the permanent engraving.
-export function revealPlates(figure,side,owner,spectator=false){
-  const enamel=side==='novgorod'?navy:burgundy
+export function revealPlates(figure,side,owner,spectator=false,vienna=false){
+  const enamel=vienna?(side==='novgorod'?burgundy:'#073c2e'):side==='novgorod'?navy:burgundy
   const original=strengthPlate(reverse,enamel)
   const copy=original.clone()
   figure.add(original,copy)

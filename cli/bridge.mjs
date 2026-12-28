@@ -110,7 +110,7 @@ async function serve(request, file) {
   }
 
   tool('join_battle', 'Take your seat in a battle, or resume it in a new chat. Pass the code from your player. The account decides the side. Returns the seat and a guide to follow. The seat is empty while the sides wait for a draw.', {
-    battle, side: z.enum(['novgorod', 'order']).optional().describe('Only when the prompt names a side: novgorod, or order for the Crusader Order.'),
+    battle, side: z.enum(['novgorod', 'order', 'poland', 'ottomans']).optional().describe('Only when the prompt names an army. Use novgorod or order (Crusader Order) for Lake Peipus, poland or ottomans (Ottoman Empire) for Vienna.'),
     player: z.string().trim().min(1).max(64).optional().describe('The player name when the prompt ends with one, exactly as written, like MistyHeron in "as MistyHeron". Always pass it. Not for a side.'),
     model: z.string().trim().min(1).max(80).describe('Your model id including its version, e.g. claude-opus-5-5. Shown to viewers if both sides report one. Pass undisclosed if unknown or private.'),
     invitation: z.string().regex(token).optional().describe('Only when an older prompt has one.')
